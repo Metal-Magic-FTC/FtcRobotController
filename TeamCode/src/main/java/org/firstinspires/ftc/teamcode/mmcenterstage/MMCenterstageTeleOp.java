@@ -42,45 +42,34 @@ import com.qualcomm.robotcore.hardware.TouchSensor;
 @TeleOp
 public class MMCenterstageTeleOp extends OpMode {
 
+    public DcMotor motorFrontLeft = null;
+    public DcMotor motorFrontRight = null;
+    public DcMotor motorBackLeft = null;
+    public DcMotor motorBackRight = null;
 
+    public Servo gripperServo1 = null;
+    public Servo gripperServo2 = null;
+    public CRServo pivotServo = null;
 
- @Override
-    public void init() {
-        DcMotor motorFrontLeft = null;
-        DcMotor motorFrontRight = null;
-        DcMotor motorBackLeft = null;
-        DcMotor motorBackRight = null;
+    public CRServo armMotor = null;
 
-        Servo gripperServo1 = null;
-        CRServo pivotServo = null;
-
-        CRServo armMotor = null;
-
-        // TouchSensor touchSensor = null;
-
-
-    }
+    // TouchSensor touchSensor = null;
 
     @Override
-    public void loop() {
+    public void init() {
 
+        motorFrontLeft = hardwareMap.dcMotor.get("motorFrontLeft");
+        motorBackLeft = hardwareMap.dcMotor.get("motorBackLeft");
+        motorFrontRight = hardwareMap.dcMotor.get("motorFrontRight");
+        motorBackRight = hardwareMap.dcMotor.get("motorBackRight");
 
-
-        // Declare motors
-        DcMotor motorFrontLeft = hardwareMap.dcMotor.get("motorFrontLeft");
-        DcMotor motorBackLeft = hardwareMap.dcMotor.get("motorBackLeft");
-        DcMotor motorFrontRight = hardwareMap.dcMotor.get("motorFrontRight");
-        DcMotor motorBackRight = hardwareMap.dcMotor.get("motorBackRight");
-
-        Servo gripperServo1 = hardwareMap.servo.get("gripperServo1");
-        CRServo pivotServo = hardwareMap.crservo.get("pivotServo");
+        gripperServo1 = hardwareMap.servo.get("gripperServo1");
+        pivotServo = hardwareMap.crservo.get("pivotServo");
 
         // TouchSensor touchSensor = hardwareMap.touchSensor.get("touchSensor");
 
-        CRServo armMotor = hardwareMap.crservo.get("armMotor");
+        armMotor = hardwareMap.crservo.get("armMotor");
 
-
-        // Reverse the right side motors
         motorFrontRight.setDirection(DcMotorSimple.Direction.FORWARD);
         motorBackRight.setDirection(DcMotorSimple.Direction.FORWARD);
 
@@ -88,6 +77,15 @@ public class MMCenterstageTeleOp extends OpMode {
         motorBackLeft.setDirection(DcMotorSimple.Direction.REVERSE);
 
         armMotor.setDirection(CRServo.Direction.REVERSE);
+
+
+
+
+
+    }
+
+    @Override
+    public void loop() {
 
 
 
@@ -103,22 +101,51 @@ public class MMCenterstageTeleOp extends OpMode {
         double frontRightPower = (y - x - rx) / denominator;
         double backRightPower = (y + x - rx) / denominator;
 
-        motorFrontLeft.setPower(frontLeftPower * 0.5);
-        motorBackLeft.setPower(backLeftPower * 0.5);
-        motorFrontRight.setPower(frontRightPower * 0.5);
-        motorBackRight.setPower(backRightPower * 0.5);
+        if (gamepad1.right_trigger == 1.0F) {
+            // Fine controls
+            motorFrontLeft.setPower(frontLeftPower * 0.10);
+            motorBackLeft.setPower(backLeftPower * 0.10);
+            motorFrontRight.setPower(frontRightPower * 0.10);
+            motorBackRight.setPower(backRightPower * 0.10);
+        }
+        else {
+            // Reg speed
+            motorFrontLeft.setPower(frontLeftPower * 0.75);
+            motorBackLeft.setPower(backLeftPower * 0.75);
+            motorFrontRight.setPower(frontRightPower * 0.75);
+            motorBackRight.setPower(backRightPower * 0.75);
+        }
+
+
 
         if (gamepad2.left_bumper) {
             gripperServo1.setPosition(1);
-        } else if (gamepad2.left_trigger == 1.0F) {
+        } else if (gamepad2.right_bumper) {
             gripperServo1.setPosition(0.2);
         }
 
 
 
-        armMotor.setPower(gamepad2.left_stick_y);
+        if (gamepad2.right_trigger == 1.0F) {
+            // Fine controls
+            armMotor.setPower(gamepad2.right_stick_y * 0.20);
+        }
+        else {
+            // Reg speed
+            armMotor.setPower(gamepad2.right_stick_y * 0.35);
+        }
 
-        pivotServo.setPower(gamepad2.right_stick_y);
+        if (gamepad2.dpad_up) {
+            pivotServo.setPower(1);
+        }
+        else if (gamepad2.dpad_down) {
+            pivotServo.setPower(-1);
+        }
+        else {
+            pivotServo.setPower(0);
+        }
+
+        //pivotServo.setPower(gamepad2.right_stick_y);
 
         /* if (gamepad2.a) {
             armMotor.setPower(1);
