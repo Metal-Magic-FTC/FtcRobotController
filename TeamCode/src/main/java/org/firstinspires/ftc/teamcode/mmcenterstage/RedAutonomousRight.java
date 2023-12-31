@@ -75,7 +75,7 @@ public class RedAutonomousRight extends LinearOpMode {
         sleep(250);
         moveStraightLine(-6);
         strafe(27);
-        moveStraightLine(25);
+        moveStraightLine(24);
 
     }
 
