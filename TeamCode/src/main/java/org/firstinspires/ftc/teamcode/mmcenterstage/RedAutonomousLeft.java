@@ -91,7 +91,7 @@ public class RedAutonomousLeft extends LinearOpMode {
             armMotor.setPower(+0.35);
         }
         strafe(-24);
-        moveStraightLine(-13);
+        moveStraightLine(-11);
         //Termination
         if (currentTime.getTime()>20000) {
             leftBackDrive.setPower(0);
