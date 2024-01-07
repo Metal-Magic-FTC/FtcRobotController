@@ -42,8 +42,15 @@ import com.qualcomm.robotcore.hardware.TouchSensor;
 
 import java.util.Date;
 
+/*
+  =========================================
+  This OpMode was preserved because Om
+  wanted his fine controls to be controlled
+  with the trigger
+  =========================================
+ */
 
-@TeleOp
+@TeleOp(name = "Om's TeleOp 2023-2024 Centerstage")
 public class MMCenterstageTeleOp extends OpMode {
 
     public DcMotor motorFrontLeft = null;
@@ -52,7 +59,6 @@ public class MMCenterstageTeleOp extends OpMode {
     public DcMotor motorBackRight = null;
 
     public Servo gripperServo1 = null;
-    public Servo gripperServo2 = null;
     public Servo pivotServo = null;
 
     public CRServo armMotor = null;
@@ -94,7 +100,7 @@ public class MMCenterstageTeleOp extends OpMode {
         Date currentTime = new Date();
 
         double y = -gamepad1.left_stick_y; // REVERSED
-        double x = gamepad1.left_stick_x * 1.1; // Counteract imperfect strafing
+        double x = gamepad1.left_stick_x;
         double rx = gamepad1.right_stick_x;
         // Denominator is the largest motor power (abs value) or 1
         // This makes sure that the ratio stays the same
