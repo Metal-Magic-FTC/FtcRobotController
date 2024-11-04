@@ -66,11 +66,9 @@ public class TeleOpAprilTag extends LinearOpMode{
              * ===============
              */
             if (gamepad1.dpad_left) {
-                alignToDefault("basket");
-            }
-            if (gamepad1.dpad_right) {
-                align(-50,16,90);
-                align(0, 16, -45);
+                if (!tagProcessor.getDetections().isEmpty()) {
+                    alignToDefault("basket");
+                }
             }
 
             tagTelemetry();
