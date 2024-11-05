@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 
+import android.gesture.OrientedBoundingBox;
 import android.graphics.Color;
 import android.util.Size;
 
@@ -222,17 +223,21 @@ public class ColorAutoAlign extends LinearOpMode
 //                }
 //            }
 
+
+
             if (!blobs.isEmpty()) {
                 RotatedRect boxFit = blobs.get(0).getBoxFit();
                 int currX = (int) boxFit.center.x;
                 double error = 320 - currX;
+                double sampleHeightPx = boxFit.angle;
                 if (Math.abs((currX) - 320) <= 20) {
                     telemetry.addLine("CENTERED");
                 }
                 else {
-                    strafe(-1 * error/80);
+                    strafe(-1 * error/20);
                 }
                 telemetry.addLine(String.valueOf((int) boxFit.center.x));
+                telemetry.addLine(String.valueOf(1638/sampleHeightPx));
             }
 
 
@@ -279,7 +284,8 @@ public class ColorAutoAlign extends LinearOpMode
 //        DcMotor motorFrontRight = hardwareMap.dcMotor.get("motorFrontRight");
 //        DcMotor motorBackRight = hardwareMap.dcMotor.get("motorBackRight");
 //
-//        motorFrontRight.setDirection(DcMotorSimple.Direction.FORWARD);
+//        motorFrontRight.setDirection(
+//          DcMotorSimple.Direction.FORWARD);
 //        motorBackRight.setDirection(DcMotorSimple.Direction.FORWARD);
 //
 //        motorFrontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
