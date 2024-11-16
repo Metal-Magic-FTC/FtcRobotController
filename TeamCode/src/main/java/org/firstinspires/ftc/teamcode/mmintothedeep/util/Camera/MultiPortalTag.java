@@ -262,7 +262,7 @@ public class MultiPortalTag extends LinearOpMode{
         alignRotate(0, vision);
         alignY(y, vision);
         alignX(x, vision);
-        rotate(dir, UtilityValues.SPEED);
+        rotate(dir);
     }
 
     public void alignRotate(int dir, int vision) {
@@ -279,16 +279,16 @@ public class MultiPortalTag extends LinearOpMode{
 
                 if (tagProcessor.getDetections().get(0).ftcPose.yaw < (-0.5 + dir)) { //0.5 is buffer
                     //strafe(1);
-                    rotate(-rotateNew, 1);
+                    rotate(-rotateNew);
                 }
                 else if (tagProcessor.getDetections().get(0).ftcPose.yaw > (0.5 + dir)) { //0.5 is buffer
                     //strafe(-1);
-                    rotate(-rotateNew, 1);
+                    rotate(-rotateNew);
                 }
 
                 rotateRadians = Math.toRadians(rotateNew);
-                correctX = rotateRadians * originalY;
-                strafe(correctX);
+                correctX = Math.tan(rotateRadians) * originalY;
+                strafe(1*correctX);
 
             }
         } else if (vision == 2) {
@@ -298,16 +298,16 @@ public class MultiPortalTag extends LinearOpMode{
 
                 if (tagProcessor2.getDetections().get(0).ftcPose.yaw < (-0.5 + dir)) { //0.5 is buffer
                     //strafe(1);
-                    rotate(-rotateNew, 1);
+                    rotate(-rotateNew);
                 }
                 if (tagProcessor2.getDetections().get(0).ftcPose.yaw > (0.5 + dir)) { //0.5 is buffer
                     //strafe(-1);
-                    rotate(-rotateNew, 1);
+                    rotate(-rotateNew);
                 }
 
                 rotateRadians = Math.toRadians(rotateNew);
-                correctX = rotateRadians * originalY;
-                strafe(-1*correctX);
+                correctX = Math.tan(rotateRadians) * originalY;
+                strafe(correctX);
             }
         }
 
@@ -381,7 +381,8 @@ public class MultiPortalTag extends LinearOpMode{
         }
     }
 
-    public void rotate(double degrees, double robotSpeed) {
+    public void rotate(double degrees) {
+        double robotSpeed = SPEED;
         // Assume positive degrees means moving towards the right
         double movementOfWheelsInRevs = Math.abs(degrees / DEGREES_MOTOR_MOVES_IN_1_REV);
 
