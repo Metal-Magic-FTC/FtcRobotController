@@ -70,28 +70,20 @@ public class AutoLeft extends LinearOpMode {
         THIS IS A TEST FILE TO TEST AUTONOMOUS CODE TO BE EVENTUALLY USED
         */
         //sleep lines are to avoid two lines of codes running at the same time
-        //pivotServo.setPosition(0.6);
-        //gripperServo1.setPosition(0);
-        //moveStraightLine(24); //33
-        strafe(0);
-        linearSlideMovement(1300, false);
-        strafeDiagonalLeft(15); // 0.3394 // 0.8794
-        //moveStraightLine(-1);
-        //pivotServo.setPosition(0.635);
+
+        leftBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        leftFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        rightBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        rightFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+
+        pivotServo.setPosition(0.9);
+        gripperServo1.setPosition(0);
+        strafeDiagonalRight(20); //33
+        linearSlideMovement(1500, false);
+        pivotServo.setPosition(0.7);
+        align(0, 27, 0, 2);
         linearSlideMovement(300, true);
-        sleep(500);
-        //gripperServo1.setPosition(0.3);
-        sleep(600);
-        moveStraightLine(-10);
-        linearSlideMovement(50, false);
-        rotate(-80);
-        sleep(1000);
-        //moveStraightLine(30);
-        moveStraightLine(20);
-        tagTelemetry(1);
-        sleep(1000);
-        align(-24, 24, 0, 1);
-        alignToDefault("basket", 1);
 
 
         //Termination
