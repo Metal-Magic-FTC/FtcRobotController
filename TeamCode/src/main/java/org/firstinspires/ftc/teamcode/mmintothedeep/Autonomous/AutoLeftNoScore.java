@@ -516,14 +516,14 @@ public class AutoLeftNoScore extends LinearOpMode {
     }
 
     public void pickUpSample() {
-        gripperServo1.setPosition(0.3);
-        sleep(100);
-        pivotServo.setPosition(0.09);
-        sleep(100);
-        gripperServo1.setPosition(0);
-        sleep(100);
-        pivotServo.setPosition(0.85);
-        sleep(100);
+//        gripperServo1.setPosition(0.3);
+//        sleep(100);
+//        pivotServo.setPosition(0.09);
+//        sleep(100);
+//        gripperServo1.setPosition(0);
+//        sleep(100);
+//        pivotServo.setPosition(0.85);
+//        sleep(100);
     }
 
     public void initMotor() {
@@ -533,9 +533,6 @@ public class AutoLeftNoScore extends LinearOpMode {
         leftBackDrive = hardwareMap.get(DcMotor.class, "motorBackLeft");
         rightFrontDrive = hardwareMap.get(DcMotor.class, "motorFrontRight");
         rightBackDrive = hardwareMap.get(DcMotor.class, "motorBackRight");
-
-        gripperServo1 = hardwareMap.servo.get("gripperServo1");
-        pivotServo = hardwareMap.servo.get("pivotServo");
 
         // Set all the right motor directions
         leftFrontDrive.setDirection(UtilityValues.finalLeftFrontDirection);

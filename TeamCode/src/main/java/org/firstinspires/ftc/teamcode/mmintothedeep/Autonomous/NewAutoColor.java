@@ -22,12 +22,14 @@ import org.firstinspires.ftc.vision.opencv.ColorRange;
 import org.firstinspires.ftc.vision.opencv.ImageRegion;
 import org.opencv.core.RotatedRect;
 
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.SortOrder;
 
 @Autonomous
-public class NewAutoColor extends LinearOpMode{
+public class NewAutoColor extends LinearOpMode {
     private VisionPortal visionPortal = null;        // Used to manage the video source.
     private AprilTagProcessor aprilTag;              // Used for managing the AprilTag detection process.
     private ColorBlobLocatorProcessor colorLocator;
@@ -65,15 +67,16 @@ public class NewAutoColor extends LinearOpMode{
 
     static final double MAX_PIVOT_DISTANCE_INCHES = 10;
 
+
     @Override public void runOpMode() {
 
         initMotor();
 
-        initColorBlobsProcessor(ColorRange.RED);
+        initColorBlobsProcessor(ColorRange.YELLOW);
 
         getCameraSetting();
         myExposure = 30;
-        myGain = 240;
+        myGain = 230;
         setManualExposure(myExposure, myGain);
 
         waitForStart();
@@ -86,7 +89,7 @@ public class NewAutoColor extends LinearOpMode{
         // ASSUMES THE ROBOT STARTS NEAR THE BASKET FACING THE 3 SAMPLES
         alignToSample();
         // Pick up sample and rotate
-        pickUpSample();
+        //pickUpSample();
     }
 
 
@@ -128,7 +131,7 @@ public class NewAutoColor extends LinearOpMode{
         colorLocator = new ColorBlobLocatorProcessor.Builder()
                 .setTargetColorRange(color)         // use a predefined color match
                 .setContourMode(ColorBlobLocatorProcessor.ContourMode.EXTERNAL_ONLY)    // exclude blobs inside blobs
-                .setRoi(ImageRegion.asUnityCenterCoordinates(-0.5, 0.25 , 0.5, -1))  // search central 1/4 of camera view
+                .setRoi(ImageRegion.asUnityCenterCoordinates(-0.75, 0.25 , 0.75, -1))  // search central 1/4 of camera view
                 // .setDrawContours(true)                        // Show contours on the Stream Preview
                 .setBlurSize(5)                               // Smooth the transitions between different colors in image
                 .setErodeSize(3)
@@ -167,15 +170,15 @@ public class NewAutoColor extends LinearOpMode{
             ExposureControl exposureControl = visionPortal.getCameraControl(ExposureControl.class);
             if (exposureControl.getMode() != ExposureControl.Mode.Manual) {
                 exposureControl.setMode(ExposureControl.Mode.Manual);
-                sleep(50);
+                sleep(5);
             }
             exposureControl.setExposure((long)exposureMS, TimeUnit.MILLISECONDS);
-            sleep(20);
+            sleep(2);
 
             // Set Gain.
             GainControl gainControl = visionPortal.getCameraControl(GainControl.class);
             gainControl.setGain(gain);
-            sleep(20);
+            sleep(10);
             return (true);
         } else {
             return (false);
@@ -205,23 +208,22 @@ public class NewAutoColor extends LinearOpMode{
         // Robot is misaligned to begin with
         boolean alignedX = false;
         boolean alignedY = false;
-        double upper = 0;
-        double lower = 0;
-        double current = 0;
         int maxRepetitions = 5;
-        double strafeDistance = 0.5;
         // Allows while loops below to access boxFitSize
         org.opencv.core.Size myBoxFitSize;
         int i = 0;
+        double errorX;
+
+
         while (!alignedX && i < maxRepetitions) {
             // Blobs is an arrayList of type ColorBlobLocatorProcessor
             List<ColorBlobLocatorProcessor.Blob> blobs = colorLocator.getBlobs();
 //            // Filters by AspectRatio to remove wall when detecting yellow
-//            ColorBlobLocatorProcessor.Util.filterByAspectRatio(1, 5, blobs);
+            ColorBlobLocatorProcessor.Util.filterByAspectRatio(1, 2, blobs);
             // Filters by Area to remove small, glitched blobs
-            ColorBlobLocatorProcessor.Util.filterByArea(500, 30000, blobs);
+            ColorBlobLocatorProcessor.Util.filterByArea(500, 10000, blobs);
             // Sorts by Area in descending order to make processing easier
-            // ColorBlobLocatorProcessor.Util.sortByArea(SortOrder.DESCENDING, blobs);
+            ColorBlobLocatorProcessor.Util.sortByArea(SortOrder.DESCENDING, blobs);
 
 
 
@@ -229,7 +231,7 @@ public class NewAutoColor extends LinearOpMode{
                 // Assigned boxFit to the largest detect blob
                 RotatedRect boxFit = blobs.get(0).getBoxFit();
 
-                double errorX = boxFit.center.x - 320;
+                errorX = boxFit.center.x - 320;
 
                 telemetry.addLine(String.valueOf(errorX));
 
@@ -264,11 +266,12 @@ public class NewAutoColor extends LinearOpMode{
 
                 // strafe(Math.signum(errorX) * (1-1/(1+Math.pow(100000, ((double) (i / maxRepetitions + 0.5)))));
 
+                strafe(Math.signum(errorX) * 3 * Math.pow(2, -1 * i));
+
                 alignedX = Math.abs(errorX) <= 30;
-            } else {
-                strafe(-2);
             }
             i++;
+            sleep(50);
         }
 
 //        // Sample horizontal setting
@@ -320,11 +323,11 @@ public class NewAutoColor extends LinearOpMode{
         // Blobs is an arrayList of type ColorBlobLocatorProcessor
         List<ColorBlobLocatorProcessor.Blob> blobsY = colorLocator.getBlobs();
         // Filters by AspectRatio to remove wall when detecting yellow
-        ColorBlobLocatorProcessor.Util.filterByAspectRatio(1, 5, blobsY);
+        ColorBlobLocatorProcessor.Util.filterByAspectRatio(1, 2, blobsY);
         // Filters by Area to remove small, glitched blobs
         ColorBlobLocatorProcessor.Util.filterByArea(500, 10000, blobsY);
         // Sorts by Area in descending order to make processing easier
-        // ColorBlobLocatorProcessor.Util.sortByArea(SortOrder.DESCENDING, blobs);
+        ColorBlobLocatorProcessor.Util.sortByArea(SortOrder.DESCENDING, blobsY);
 
         if (!blobsY.isEmpty()) {
 
@@ -369,7 +372,7 @@ public class NewAutoColor extends LinearOpMode{
 
                 double errorX = boxFit.center.x - 320;
 
-                strafe(Math.signum(errorX) * 3 * (1-Math.pow(((double) i/maxRepetitions), 0.1)));
+                strafe(Math.signum(errorX) * 2 * (1-Math.pow(((double) i/maxRepetitions), 0.1)));
 
                 alignedX = Math.abs(errorX) <= 30;
             } else {
@@ -399,6 +402,33 @@ public class NewAutoColor extends LinearOpMode{
             double distanceZ_INCHES = 734.01575 / Math.min(boxHeight, boxWidth);
             double errorY = distanceZ_INCHES - MAX_PIVOT_DISTANCE_INCHES;
             moveStraightLine(errorY);
+        }
+    }
+
+    private void alignToSampleX () {
+        boolean alignedX = false;
+        int maxRepetitions = 5;
+        int i = 0;
+        while (!alignedX && i < maxRepetitions) {
+            // Blobs is an arrayList of type ColorBlobLocatorProcessor
+            List<ColorBlobLocatorProcessor.Blob> blobs = colorLocator.getBlobs();
+            // Filters by AspectRatio to remove wall when detecting yellow
+            ColorBlobLocatorProcessor.Util.filterByAspectRatio(1, 5, blobs);
+            // Filters by Area to remove small, glitched blobs
+            ColorBlobLocatorProcessor.Util.filterByArea(500, 10000, blobs);
+            // Sorts by Area in descending order to make processing easier
+            // ColorBlobLocatorProcessor.Util.sortByArea(SortOrder.DESCENDING, blobs);
+
+            if (!blobs.isEmpty()) {
+                RotatedRect boxFit = blobs.get(0).getBoxFit();
+
+                double errorX = boxFit.center.x - 320;
+
+                strafe(Math.signum(errorX) * Math.log(errorX));
+
+                alignedX = Math.abs(errorX) <= 30;
+            }
+            i++;
         }
     }
 
