@@ -36,11 +36,11 @@ public class PinpointPathing extends LinearOpMode {
         DRIVE_TO_TARGET_5
     }
 
-    static final Pose2D TARGET_1 = new Pose2D(DistanceUnit.MM,706.8,194.7,AngleUnit.DEGREES,0);
-    static final Pose2D TARGET_2 = new Pose2D(DistanceUnit.MM, 200.1, -658.139, AngleUnit.DEGREES, -138.13);
-    static final Pose2D TARGET_3 = new Pose2D(DistanceUnit.MM,353.4,428.2, AngleUnit.DEGREES,90);
-    static final Pose2D TARGET_4 = new Pose2D(DistanceUnit.MM,304.3, 1210, AngleUnit.DEGREES,90);
-    static final Pose2D TARGET_5 = new Pose2D(DistanceUnit.MM,30.869,1659.946, AngleUnit.DEGREES,133.5);
+    static final Pose2D TARGET_1 = new Pose2D(DistanceUnit.MM,707,195,AngleUnit.DEGREES,0);
+    static final Pose2D TARGET_2 = new Pose2D(DistanceUnit.MM, 200, -658, AngleUnit.DEGREES, -138.13);
+    static final Pose2D TARGET_3 = new Pose2D(DistanceUnit.MM,353,428, AngleUnit.DEGREES,90);
+    static final Pose2D TARGET_4 = new Pose2D(DistanceUnit.MM,304, 1210, AngleUnit.DEGREES,90);
+    static final Pose2D TARGET_5 = new Pose2D(DistanceUnit.MM,260,1700, AngleUnit.DEGREES,132);
 
 
 
@@ -55,10 +55,10 @@ public class PinpointPathing extends LinearOpMode {
         leftBackDrive   = hardwareMap.get(DcMotor.class, "motorBackLeft");
         rightBackDrive  = hardwareMap.get(DcMotor.class, "motorBackRight");
 
-        leftFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        rightFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        leftBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        rightBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        leftFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        rightFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        leftBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        rightBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         leftBackDrive.setDirection(DcMotorSimple.Direction.REVERSE);
         leftFrontDrive.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -83,6 +83,8 @@ public class PinpointPathing extends LinearOpMode {
         telemetry.addData("Device Version Number:", odo.getDeviceVersion());
         telemetry.addData("Device Scalar", odo.getYawScalar());
         telemetry.update();
+
+        boolean attarget = false;
 
         // Wait for the game to start (driver presses START)
         waitForStart();
@@ -109,37 +111,55 @@ public class PinpointPathing extends LinearOpMode {
                     break;
                 case DRIVE_TO_TARGET_2:
                     //drive to the second target
-                    if (nav.driveTo(odo.getPosition(), TARGET_2, 0.4, 1)){
+                    if (nav.driveTo(odo.getPosition(), TARGET_2, 0.4, 2)){
                         telemetry.addLine("at position #2!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_3;
                     }
                     break;
+
                 case DRIVE_TO_TARGET_3:
-                    if(nav.driveTo(odo.getPosition(), TARGET_3, 0.7, 3)){
+                    if(nav.driveTo(odo.getPosition(), TARGET_3, 0.7, 2)){
                         telemetry.addLine("at position #3");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_4;
+                        long t= System.currentTimeMillis();
+                        long endTimer = t+800;
+                        while(System.currentTimeMillis() < endTimer) {
+                            leftFrontDrive.setPower(1);
+                            leftBackDrive.setPower(1);
+                            rightBackDrive.setPower(-1);
+                            rightFrontDrive.setPower(-1);
+                        }
                     }
                     break;
                 case DRIVE_TO_TARGET_4:
-                    if(nav.driveTo(odo.getPosition(),TARGET_4,0.7,1)){
+                    if(nav.driveTo(odo.getPosition(),TARGET_4,0.7,0.1)){
                         telemetry.addLine("at position #4");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_5;
                     }
                     break;
                 case DRIVE_TO_TARGET_5:
-                    if(nav.driveTo(odo.getPosition(),TARGET_5,0.7,1)){
+                    if(nav.driveTo(odo.getPosition(),TARGET_5,0.7,0)){
                         telemetry.addLine("There!");
                         stateMachine = StateMachine.AT_TARGET;
                     }
                     break;
+                case AT_TARGET:
+                    attarget = true;
+                    leftFrontDrive.setPower(0);
+                    rightBackDrive.setPower(0);
+                    leftBackDrive.setPower(0);
+                    rightBackDrive.setPower(0);
+                    break;
             }
 
 
-            //nav calculates the power to set to each motor in a mecanum or tank drive. Use nav.getMotorPower to find that value.
-            leftFrontDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.LEFT_FRONT));
-            rightFrontDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.RIGHT_FRONT));
-            leftBackDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.LEFT_BACK));
-            rightBackDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.RIGHT_BACK));
+            if (!attarget) {
+                //nav calculates the power to set to each motor in a mecanum or tank drive. Use nav.getMotorPower to find that value.
+                leftFrontDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.LEFT_FRONT));
+                rightFrontDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.RIGHT_FRONT));
+                leftBackDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.LEFT_BACK));
+                rightBackDrive.setPower(nav.getMotorPower(DriveToPoint.DriveMotor.RIGHT_BACK));
+            }
 
             telemetry.addData("current state:",stateMachine);
 
