@@ -36,7 +36,8 @@ public class PinpointPathing extends LinearOpMode {
         DRIVE_TO_TARGET_5
     }
 
-    static final Pose2D TARGET_1 = new Pose2D(DistanceUnit.MM,707,195,AngleUnit.DEGREES,0);
+    static final Pose2D TARGET_0 = new Pose2D(DistanceUnit.MM,707,195,AngleUnit.DEGREES,0);
+    static final Pose2D TARGET_1 = new Pose2D(DistanceUnit.MM,0,0,AngleUnit.DEGREES,0);
     static final Pose2D TARGET_2 = new Pose2D(DistanceUnit.MM, 200, -658, AngleUnit.DEGREES, -138.13);
     static final Pose2D TARGET_3 = new Pose2D(DistanceUnit.MM,353,428, AngleUnit.DEGREES,90);
     static final Pose2D TARGET_4 = new Pose2D(DistanceUnit.MM,304, 1210, AngleUnit.DEGREES,90);
@@ -106,7 +107,7 @@ public class PinpointPathing extends LinearOpMode {
                      */
                     if (nav.driveTo(odo.getPosition(), TARGET_1, 0.4, 0)){
                         telemetry.addLine("at position #1!");
-                        stateMachine = StateMachine.DRIVE_TO_TARGET_2;
+                        stateMachine = StateMachine.DRIVE_TO_TARGET_1;
                     }
                     break;
                 case DRIVE_TO_TARGET_2:
