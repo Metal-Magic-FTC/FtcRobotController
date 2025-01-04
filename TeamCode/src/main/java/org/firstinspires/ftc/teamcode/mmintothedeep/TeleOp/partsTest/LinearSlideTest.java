@@ -105,7 +105,7 @@ public class LinearSlideTest extends OpMode {
 
 
 
-
+                //limit 3887
             if (linearSlideMotor.getCurrentPosition() < 10000 && gamepad2.right_trigger >= 0.1F) {
                 linearSlideMotor.setDirection(DcMotor.Direction.FORWARD);
                 linearSlideMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
