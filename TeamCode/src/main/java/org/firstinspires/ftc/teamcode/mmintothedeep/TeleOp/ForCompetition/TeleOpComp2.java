@@ -45,7 +45,7 @@ import java.util.Date;
   =========================================
  */
 
-@TeleOp(name = "!Comp2")
+@TeleOp(name = "!Comp2 for manual test")
 public class TeleOpComp2 extends LinearOpMode {
 
     public Servo gripperServo1 = null;
@@ -312,7 +312,7 @@ public class TeleOpComp2 extends LinearOpMode {
                     slideMidUp = false;
                     slideMidDown = false;
                     slideStable = true;
-                    
+
                     isTransferring = false;
                 } else if (System.currentTimeMillis() > startTime+1300.0) {
                     pivotServo.setPosition(pivotPosFloat);
