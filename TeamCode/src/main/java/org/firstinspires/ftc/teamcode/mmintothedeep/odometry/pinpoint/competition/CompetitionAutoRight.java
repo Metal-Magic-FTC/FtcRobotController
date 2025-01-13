@@ -70,26 +70,26 @@ public class CompetitionAutoRight extends LinearOpMode {
 
     static final Pose2D startingPos = new Pose2D(DistanceUnit.MM, 0, 0, AngleUnit.DEGREES, 0); // Starting position
     static final Pose2D TARGET_1 = new Pose2D(DistanceUnit.MM,-742,-290,AngleUnit.DEGREES,0); // Specimen Chamber 1
-    static final Pose2D TARGET_2 = new Pose2D(DistanceUnit.MM, -762, -290, AngleUnit.DEGREES, 0); // Specimen Chamber 2
-    static final Pose2D TARGET_3 = new Pose2D(DistanceUnit.MM,-400,582, AngleUnit.DEGREES,90); // April Tag scanning
-    static final Pose2D TARGET_4 = new Pose2D(DistanceUnit.MM, -1442.795, 635, AngleUnit.DEGREES, 0); // April Tag Position
-    static final Pose2D TARGET_5 = new Pose2D(DistanceUnit.MM, -1210, 950, AngleUnit.DEGREES, 0);
+    static final Pose2D TARGET_2 = new Pose2D(DistanceUnit.MM, -750, -290, AngleUnit.DEGREES, 0); // Specimen Chamber 2
+    static final Pose2D TARGET_3 = new Pose2D(DistanceUnit.MM,-400,582, AngleUnit.DEGREES,0); // April Tag scanning
+    static final Pose2D TARGET_4 = new Pose2D(DistanceUnit.MM, -1380, 635, AngleUnit.DEGREES, 0); // April Tag Position
+    static final Pose2D TARGET_5 = new Pose2D(DistanceUnit.MM, -1229, 870, AngleUnit.DEGREES, 0);
     static final Pose2D TARGET_6 = new Pose2D(DistanceUnit.MM, -299, 950, AngleUnit.DEGREES, 0);
-    static final Pose2D TARGET_7 = new Pose2D(DistanceUnit.MM, -1442, 950, AngleUnit.DEGREES, 0);
+    static final Pose2D TARGET_7 = new Pose2D(DistanceUnit.MM, -1400, 950, AngleUnit.DEGREES, 0);
     static final Pose2D TARGET_8 = new Pose2D(DistanceUnit.MM, -1210, 1168.920, AngleUnit.DEGREES, 0);
     static final Pose2D TARGET_9 = new Pose2D(DistanceUnit.MM, -299, 1168.920, AngleUnit.DEGREES, 0);
-    static final Pose2D TARGET_10 = new Pose2D(DistanceUnit.MM, -208, 942, AngleUnit.DEGREES, 175);
-    static final Pose2D TARGET_11 = new Pose2D(DistanceUnit.MM, -65,    942 , AngleUnit.DEGREES, 175);
+    static final Pose2D TARGET_10 = new Pose2D(DistanceUnit.MM, -195, 960, AngleUnit.DEGREES, 170);
+    static final Pose2D TARGET_11 = new Pose2D(DistanceUnit.MM, -70,    942 , AngleUnit.DEGREES, 170);
     static final Pose2D WAYPOINT_CHAMBER = new Pose2D(DistanceUnit.MM, -184, -74.614, AngleUnit.DEGREES, 0);
     static final Pose2D CHAMBER_NEW = new Pose2D(DistanceUnit.MM,-770,-74,AngleUnit.DEGREES,0);
     static final Pose2D CHAMBER_WAYPOINT2 = new Pose2D(DistanceUnit.MM, -670, -74.614, AngleUnit.DEGREES, 0);
-    static final Pose2D CHAMBER_WAYPOINT3 = new Pose2D(DistanceUnit.MM, -500, -320, AngleUnit.DEGREES, 0);
-    static final Pose2D CHAMBER_WAYPOINT4 = new Pose2D(DistanceUnit.MM, -700, -340, AngleUnit.DEGREES, 0);
-    static final Pose2D CHAMBER_WAYPOINT5 = new Pose2D(DistanceUnit.MM, -730, -370, AngleUnit.DEGREES, 0);
+    static final Pose2D CHAMBER_WAYPOINT3 = new Pose2D(DistanceUnit.MM, -400, -320, AngleUnit.DEGREES, 0);
+    static final Pose2D CHAMBER_WAYPOINT4 = new Pose2D(DistanceUnit.MM, -742, -340, AngleUnit.DEGREES, 0);
+    static final Pose2D CHAMBER_WAYPOINT5 = new Pose2D(DistanceUnit.MM, -775, -370, AngleUnit.DEGREES, 0);
 
 
     static final double slidePosDown = UtilityValues.SLIDE_POS_DOWN;
-    static final double slidePosSpecDown = 2300; //UtilityValues.SLIDE_POS_SPEC_DOWN;
+    static final double slidePosSpecDown = 2200; //UtilityValues.SLIDE_POS_SPEC_DOWN;
     static final double slidePosSpecUp = UtilityValues.SLIDE_POS_SPEC_UP;
     static final double slidePosUp = UtilityValues.SLIDE_POS_SAMP;
 
@@ -211,7 +211,7 @@ public class CompetitionAutoRight extends LinearOpMode {
                             linearSlideMotor.setPower(-1);
                         }
                         linearSlideMotor.setPower(0);
-                        sleep(500);
+                        sleep(1000);
                         clipServo.setPosition(clipPosOpen);
                     } else {
                         if (linearSlideMotor.getCurrentPosition() < slidePosSpecUp) {
@@ -263,7 +263,7 @@ public class CompetitionAutoRight extends LinearOpMode {
                     }
                     break;
                 case DRIVE_TO_TARGET_6:
-                    if(nav.driveTo(odo.getPosition(),TARGET_6,0.5,0)){
+                    if(nav.driveTo(odo.getPosition(),TARGET_6,0.65,0)){
                         telemetry.addLine("There!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_7;
                     }
@@ -287,18 +287,18 @@ public class CompetitionAutoRight extends LinearOpMode {
                     }
                     break;
                 case DRIVE_TO_TARGET_10:
-                    if(nav.driveTo(odo.getPosition(),TARGET_10,0.5,0)){
+                    if(nav.driveTo(odo.getPosition(),TARGET_10,0.4,1)){
                         telemetry.addLine("There!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_11;
                         leftFrontDrive.setPower(0);
                         rightBackDrive.setPower(0);
                         leftBackDrive.setPower(0);
                         rightBackDrive.setPower(0);
-                        sleep(1000);
+                        clipServo.setPosition(0.4);
                     }
                     break;
                 case DRIVE_TO_TARGET_11:
-                    if(nav.driveTo(odo.getPosition(),TARGET_11,0.5,1)){
+                    if(nav.driveTo(odo.getPosition(),TARGET_11,0.4,1)){
                         telemetry.addLine("There!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_12;
                         leftFrontDrive.setPower(0);
@@ -306,13 +306,28 @@ public class CompetitionAutoRight extends LinearOpMode {
                         leftBackDrive.setPower(0);
                         rightBackDrive.setPower(0);
                         clipServo.setPosition(clipPosClose);
-                        sleep(500);
+                        sleep(1000);
+                        while (linearSlideMotor.getCurrentPosition() < 500) {
+                            linearSlideMotor.setPower(1);
+                        }
+                        linearSlideMotor.setPower(0.5);
                     }
                     break;
                 case DRIVE_TO_TARGET_12:
                     if(nav.driveTo(odo.getPosition(), CHAMBER_WAYPOINT3,0.7,0)){
                         telemetry.addLine("There!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_13;
+                        if (linearSlideMotor.getCurrentPosition() < slidePosSpecDown) {
+                            linearSlideMotor.setPower(1);
+                        } else {
+                            linearSlideMotor.setPower(0);
+                        }
+                    }
+                    break;
+                case DRIVE_TO_TARGET_13:
+                    if(nav.driveTo(odo.getPosition(), CHAMBER_WAYPOINT4,0.6,1)){
+                        telemetry.addLine("There!");
+                        stateMachine = StateMachine.DRIVE_TO_TARGET_14;
                     } else {
                         if (linearSlideMotor.getCurrentPosition() < slidePosSpecUp) {
                             linearSlideMotor.setPower(1);
@@ -321,26 +336,15 @@ public class CompetitionAutoRight extends LinearOpMode {
                         }
                     }
                     break;
-                case DRIVE_TO_TARGET_13:
-                    if(nav.driveTo(odo.getPosition(), CHAMBER_WAYPOINT4,0.5,0)){
-                        telemetry.addLine("There!");
-                        stateMachine = StateMachine.DRIVE_TO_TARGET_14;
-                    } else {
-                        if (linearSlideMotor.getCurrentPosition() < slidePosSpecDown) {
-                            linearSlideMotor.setPower(1);
-                        } else {
-                            linearSlideMotor.setPower(0);
-                        }
-                    }
-                    break;
                 case DRIVE_TO_TARGET_14:
-                    if(nav.driveTo(odo.getPosition(), CHAMBER_WAYPOINT5,0.7,0)){
+                    if(nav.driveTo(odo.getPosition(), CHAMBER_WAYPOINT5,0.6,1.5)){
                         telemetry.addLine("There!");
                         stateMachine = StateMachine.AT_TARGET;
                         while (linearSlideMotor.getCurrentPosition() < slidePosSpecUp) {
                             linearSlideMotor.setPower(1);
                         }
                         linearSlideMotor.setPower(0);
+                        sleep(500);
                         while (linearSlideMotor.getCurrentPosition() > slidePosSpecDown) {
                             linearSlideMotor.setPower(-1);
                         }
