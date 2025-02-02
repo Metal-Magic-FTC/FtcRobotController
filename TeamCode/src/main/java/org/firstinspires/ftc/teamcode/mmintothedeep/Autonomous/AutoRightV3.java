@@ -383,8 +383,32 @@ public class AutoRightV3 extends LinearOpMode {
         motor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
     }
 
-    public void getDistance(Pose2D currentPosition, Pose2D targetPosition) {
-        currentPosition
+    public double getDistance(Pose2D currentPosition, Pose2D targetPosition) {
+        double xDistance = Math.abs(currentPosition.getX(DistanceUnit.MM) - targetPosition.getX(DistanceUnit.MM));
+        double yDistance = Math.abs(currentPosition.getY(DistanceUnit.MM) - targetPosition.getY(DistanceUnit.MM));
+        return Math.sqrt(Math.pow(xDistance, 2) + Math.pow(yDistance, 2));
+    }
+
+    public double getHeadingDiff(Pose2D currentPosition, Pose2D targetPosition) {
+        return Math.abs(currentPosition.getHeading(AngleUnit.DEGREES) - targetPosition.getHeading(AngleUnit.DEGREES));
+    }
+
+    public double getNetPower(Pose2D currrentPosition, Pose2D targetPosition) {
+        double distance = getDistance(currrentPosition, targetPosition);
+        double heading = getHeadingDiff(currrentPosition, targetPosition);
+
+        double headingPower = heading / 180;
+        double distancePower = distance/500;
+        double totalPower = headingPower - distancePower;
+        if (totalPower > 1) {
+            totalPower = 1;
+        }
+        if (totalPower < 0.2) {
+            totalPower = 0.2;
+        }
+
+        return  totalPower;
+
     }
 
 }
