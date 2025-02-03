@@ -206,131 +206,153 @@ public class AutoRightV3 extends LinearOpMode {
                     //the first step in the autonomous
                     odo.setPosition(startingPos);
                     stateMachine = StateMachine.DRIVE_TO_TARGET_1;
+                    nav.setXYCoefficients(0.008, 0.00001, 10, DistanceUnit.MM, 16);
                     break;
                 case DRIVE_TO_TARGET_1:
                     if (nav.driveTo(odo.getPosition(), HIGH_CHAMBER, 0.4, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_2;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_2:
                     if (nav.driveTo(odo.getPosition(), WAYPOINT_1, 0.9, 0.2)){
                         telemetry.addLine("at position #2!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_3;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_3:
                     if (nav.driveTo(odo.getPosition(), WAYPOINT_2, 0.7, 0.2)){
                         telemetry.addLine("at position #3!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_4;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_4:
                     if (nav.driveTo(odo.getPosition(), READY_TO_PUSH_1, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_5;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_5:
                     if (nav.driveTo(odo.getPosition(), PUSH_1, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
-                        stateMachine = StateMachine.DRIVE_TO_TARGET_6;
+                        stateMachine = StateMachine.DRIVE_TO_TARGET_9;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_6:
                     if (nav.driveTo(odo.getPosition(), WAYPOINT_3, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_7;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_7:
                     if (nav.driveTo(odo.getPosition(), READY_TO_PUSH_2, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_8;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_8:
                     if (nav.driveTo(odo.getPosition(), PUSH_2, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_9;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_9:
                     if (nav.driveTo(odo.getPosition(), GRAB_WAYPOINT, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_10;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_10:
                     if (nav.driveTo(odo.getPosition(), GRAB, 0.4, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_11;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_11:
                     if (nav.driveTo(odo.getPosition(), WAYPOINT_CHAMBER, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_12;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_12:
                     if (nav.driveTo(odo.getPosition(), HIGH_CHAMBER_2, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_13;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_13:
                     if (nav.driveTo(odo.getPosition(), GRAB_WAYPOINT, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_14;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_14:
                     if (nav.driveTo(odo.getPosition(), GRAB, 0.4, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_15;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_15:
                     if (nav.driveTo(odo.getPosition(), WAYPOINT_CHAMBER, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_16;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_16:
                     if (nav.driveTo(odo.getPosition(), HIGH_CHAMBER_2, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_17;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_17:
                     if (nav.driveTo(odo.getPosition(), GRAB_WAYPOINT, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_18;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_18:
                     if (nav.driveTo(odo.getPosition(), GRAB, 0.4, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_19;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_19:
                     if (nav.driveTo(odo.getPosition(), WAYPOINT_CHAMBER, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_20;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case DRIVE_TO_TARGET_20:
                     if (nav.driveTo(odo.getPosition(), HIGH_CHAMBER_2, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_21;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 16);
                     }
                     break;
                 case DRIVE_TO_TARGET_21:
                     if (nav.driveTo(odo.getPosition(), GRAB_WAYPOINT, 0.7, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.AT_TARGET;
+                        nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 30);
                     }
                     break;
                 case AT_TARGET:
