@@ -71,7 +71,7 @@ public class TestSlowDown extends LinearOpMode {
     }
 
     static final Pose2D startingPos = new Pose2D(DistanceUnit.MM, 0, 0, AngleUnit.DEGREES, 0); // Starting position
-    static final Pose2D TEST_POINT_1 = new Pose2D(DistanceUnit.MM, 500, 100, AngleUnit.DEGREES, 90); // Starting position
+    static final Pose2D TEST_POINT_1 = new Pose2D(DistanceUnit.MM,-238,720,AngleUnit.DEGREES,-90); // Specimen Chamber 1
 
 
     static final double slidePosDown = UtilityValues.SLIDE_POS_DOWN;
@@ -200,22 +200,24 @@ public class TestSlowDown extends LinearOpMode {
                     //nav.setXYCoefficients(0.008, 0.00001, 20, DistanceUnit.MM, 40);
                     break;
                 case DRIVE_TO_TARGET_1:
-                    if (nav.driveTo(odo.getPosition(), TEST_POINT_1, 1, 0.2)){
+                    if (nav.driveTo(odo.getPosition(), TEST_POINT_1, pPower, 0.2)){
                         telemetry.addLine("at position #1!");
                         stateMachine = StateMachine.DRIVE_TO_TARGET_2;
                     }
-                    p = (int) getDistance(odo.getPosition(), TEST_POINT_1);
-                    pPower = Math.max(1, p * 0.01);
-                    nav.setXYCoefficients(pPower, 0.00001, 20, DistanceUnit.MM, 16);
+                    if ((int) getDistance(odo.getPosition(), TEST_POINT_1) < 300) {
+                        pPower = 0.2;
+                    } else {
+                        pPower = 0.7;
+                    }
                     break;
                 case DRIVE_TO_TARGET_2:
                     if (nav.driveTo(odo.getPosition(), startingPos, 1, 0.2)){
                         telemetry.addLine("at position #1!");
-                        stateMachine = StateMachine.DRIVE_TO_TARGET_2;
+                        stateMachine = StateMachine.AT_TARGET;
                     }
                     p = (int) getDistance(odo.getPosition(), TEST_POINT_1);
                     double pPower = Math.max(1, p * 0.01);
-                    nav.setXYCoefficients(0.008, 0.3, 20, DistanceUnit.MM, 16);
+                    //nav.setXYCoefficients(0.008, 0.3, 20, DistanceUnit.MM, 16);
                     break;
                 case AT_TARGET:
 
