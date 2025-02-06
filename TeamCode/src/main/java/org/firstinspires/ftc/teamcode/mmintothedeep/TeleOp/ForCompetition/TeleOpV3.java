@@ -139,6 +139,8 @@ public class TeleOpV3 extends LinearOpMode {
 
     static int slideTarget = 0;
 
+    boolean stopWheels = false;
+
     public void runOpMode() {
 
         gripperServo1 = hardwareMap.servo.get("gripperServo1");
@@ -208,20 +210,23 @@ public class TeleOpV3 extends LinearOpMode {
         gripperServo1.setPosition(gripperPosOpen);
 
         double startTimeAtStart = System.currentTimeMillis();
+        pivotMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         while (linearSlideMotor.getCurrentPosition() > 50) {
             if (System.currentTimeMillis() > startTimeAtStart + 2000) {
                 break;
             }
             linearSlideMotor.setPower(-1);
         }
+
         linearSlideMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         linearSlideMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         linearSlideMotor.setDirection(DcMotorSimple.Direction.FORWARD);
         linearSlideMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         flipServo.setPosition(flipPosDown);
-
-        boolean resetPivot = true;
+        runToPosition(pivotMotor, UtilityValues.PIVOT_MOTOR_SUB, 0.3);
+        pivotMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        boolean resetPivot = false;
         boolean CutPower = false;
         double motorSpeed;
         while (opModeIsActive()) {
@@ -238,6 +243,7 @@ public class TeleOpV3 extends LinearOpMode {
                 if (resetPivot) {
                     pivotMotor.setPower(0);
                 }
+                pivotMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
             }
             if (gamepad1.dpad_down) {
                 pivotMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -246,10 +252,26 @@ public class TeleOpV3 extends LinearOpMode {
 
             // flip the bucket
             if (gamepad2.x) {
+                leftFrontDrive.setPower(0);
+                leftBackDrive.setPower(0);
+                rightFrontDrive.setPower(0);
+                rightBackDrive.setPower(0);
                 flipServo.setPosition(flipPosScore);
-                sleep(1000);
+                sleep(400);
                 flipServo.setPosition(flipPosDown);
             }
+
+            if (stopWheels) {
+                leftFrontDrive.setPower(0);
+                leftBackDrive.setPower(0);
+                rightFrontDrive.setPower(0);
+                rightBackDrive.setPower(0);
+            }
+
+            leftFrontDrive.setPower(0);
+            leftBackDrive.setPower(0);
+            rightBackDrive.setPower(0);
+            rightFrontDrive.setPower(0);
 
             double y = -gamepad2.left_stick_y - gamepad1.left_stick_y / 2; // REVERSED -gamepad1.left_stick_y.gamestick so
             // gamepad1 can also do movement for hanging
@@ -538,7 +560,7 @@ public class TeleOpV3 extends LinearOpMode {
                 slideUp = false;
                 isTransferring = false;
                 slideStable = false;
-                clipServo.setPosition(0);
+                clipServo.setPosition(clipPosClose);
             }
 
             if (gamepad2.left_trigger > 0.3) {
