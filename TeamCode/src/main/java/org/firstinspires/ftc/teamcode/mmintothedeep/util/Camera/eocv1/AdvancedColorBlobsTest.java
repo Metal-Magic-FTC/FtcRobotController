@@ -61,8 +61,8 @@ import java.util.List;
  */
 
 // @Disabled
-@Autonomous(name = "Concept: Vision Color-Locator")
-@Disabled
+@Autonomous
+//@Disabled
 public class AdvancedColorBlobsTest extends LinearOpMode
 {
     @Override
