@@ -230,7 +230,7 @@ public class TeleOpForMakeUp extends LinearOpMode {
         linearSlideMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         flipServo.setPosition(UtilityValues.FLIP_POS_DOWN);
-        runToPosition(pivotMotor, UtilityValues.PIVOT_MOTOR_SUB, 0.3);
+        runToPosition(pivotMotor, UtilityValues.PIVOT_MOTOR_ALIGN, 0.3);
         pivotMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
     }
 
