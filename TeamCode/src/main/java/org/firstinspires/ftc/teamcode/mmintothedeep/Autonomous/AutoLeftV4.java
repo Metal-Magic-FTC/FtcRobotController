@@ -59,6 +59,7 @@ public class AutoLeftV4 extends LinearOpMode {
     private VisionPortal visionPortal = null;        // Used to manage the video source.
     private AprilTagProcessor aprilTag;              // Used for managing the AprilTag detection process.
     private ColorBlobLocatorProcessor colorLocator;
+    private ColorBlobLocatorProcessor colorLocatorYellow;
     private int myExposure;
     private int myGain;
 
@@ -103,21 +104,22 @@ public class AutoLeftV4 extends LinearOpMode {
     //    static final Pose2D BASKET_TARGET = new Pose2D(DistanceUnit.MM,-450,110,AngleUnit.DEGREES,40);
 //    static final Pose2D BASKET_TARGET = new Pose2D(DistanceUnit.MM,-443,180,AngleUnit.DEGREES,50);
 
-    static final Pose2D BASKET_TARGET = new Pose2D(DistanceUnit.MM,-415,180,AngleUnit.DEGREES,46);
+//    static final Pose2D BASKET_TARGET = new Pose2D(DistanceUnit.MM,-415,180,AngleUnit.DEGREES,46);
+    static final Pose2D BASKET_TARGET = new Pose2D(DistanceUnit.MM,-409,125,AngleUnit.DEGREES,50);
 
 
     //    static final Pose2D SAMPLE_1 = new Pose2D(DistanceUnit.MM,-302,450,AngleUnit.DEGREES,90);
-    static final Pose2D SAMPLE_1 = new Pose2D(DistanceUnit.MM,-300,410,AngleUnit.DEGREES,90);
+    static final Pose2D SAMPLE_1 = new Pose2D(DistanceUnit.MM,-320,400,AngleUnit.DEGREES,90);
 
     //    static final Pose2D SAMPLE_2 = new Pose2D(DistanceUnit.MM,-522,450,AngleUnit.DEGREES,90);
-    static final Pose2D SAMPLE_2 = new Pose2D(DistanceUnit.MM,-520,415,AngleUnit.DEGREES,90);
+    static final Pose2D SAMPLE_2 = new Pose2D(DistanceUnit.MM,-540,400,AngleUnit.DEGREES,90);
 
     //    static final Pose2D SAMPLE_3 = new Pose2D(DistanceUnit.MM,-515,570,AngleUnit.DEGREES,120);
-    static final Pose2D SAMPLE_3 = new Pose2D(DistanceUnit.MM,-510,480,AngleUnit.DEGREES,117);
+    static final Pose2D SAMPLE_3 = new Pose2D(DistanceUnit.MM,-597,445,AngleUnit.DEGREES,109);
 
-    static final Pose2D WAYPOINT_SUB = new Pose2D(DistanceUnit.MM,-320,1225,AngleUnit.DEGREES,0);
+    static final Pose2D WAYPOINT_SUB = new Pose2D(DistanceUnit.MM,-340,1260,AngleUnit.DEGREES,0);
 
-    static final Pose2D SUB = new Pose2D(DistanceUnit.MM,250,1650,AngleUnit.DEGREES,0);
+    static final Pose2D SUB = new Pose2D(DistanceUnit.MM,200,1325,AngleUnit.DEGREES,0);
 
     static Pose2D sample_pos = new Pose2D(DistanceUnit.MM, 0, 0, AngleUnit.DEGREES, 0);
 
@@ -443,6 +445,7 @@ public class AutoLeftV4 extends LinearOpMode {
                         stateMachine = StateMachine.ALIGN_TO_SAMPLE;
                         runToPosition(pivotMotor, UtilityValues.PIVOT_MOTOR_ALIGN, 0.5);
                         alignToSample();
+                        alignToSample();
                     } else {
                         runToPosition(linearSlideMotor, (int) UtilityValues.SLIDE_POS_TRANSFER, 1);
                     }
@@ -459,6 +462,7 @@ public class AutoLeftV4 extends LinearOpMode {
                         turnServo.setPosition(UtilityValues.TURN_POS_DOWN);
 
                         waitSlide((int) UtilityValues.SLIDE_POS_SAMP);
+                        gripperServo1.setPosition(UtilityValues.GRIPPER_POS_CLOSE);
 
                         flipServo.setPosition(flipPosScore);
                         sleep(400);
@@ -539,6 +543,8 @@ public class AutoLeftV4 extends LinearOpMode {
         }
     }
 
+
+
     public boolean timeElapsed5th(int elapsed) {
 
         return System.currentTimeMillis() >= (timeToTransfer5th + elapsed);
@@ -593,6 +599,7 @@ public class AutoLeftV4 extends LinearOpMode {
                 .setCamera(hardwareMap.get(WebcamName.class, "testWebcam"))
                 .build();
     }
+
 
     // Method to stream camera frames to the driver station
     private void getCameraSetting() {
