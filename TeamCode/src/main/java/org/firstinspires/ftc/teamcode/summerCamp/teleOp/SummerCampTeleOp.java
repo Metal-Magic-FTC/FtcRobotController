@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.teamcode.mmintothedeep.UtilityValues;
 
-@TeleOp
+@TeleOp(name="Run this - This is your TeleOp Mode")
 public class SummerCampTeleOp extends LinearOpMode {
 
     DcMotor leftFrontDrive = null;
