@@ -5,16 +5,20 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.mmintothedeep.UtilityValues;
 
-@TeleOp(name="Run this - This is your TeleOp Mode")
+@TeleOp(name="TEAM 1 Run this - This is your TeleOp Mode")
 public class SummerCampTeleOp extends LinearOpMode {
 
     DcMotor leftFrontDrive = null;
     DcMotor rightFrontDrive = null;
     DcMotor leftBackDrive = null;
     DcMotor rightBackDrive = null;
+
+    Servo pivotServo = null;
+    Servo clawServo = null;
 
     /**
      * Main section of code -- like 'main' method
@@ -65,6 +69,8 @@ public class SummerCampTeleOp extends LinearOpMode {
             double backRightPower = 0;
 
             // set power to each of the motors now
+            pivotServo.setPosition(0.34);
+            clawServo.setPosition(0.67);
 
             /*
              * ===============
@@ -96,6 +102,8 @@ public class SummerCampTeleOp extends LinearOpMode {
         rightBackDrive.setDirection(UtilityValues.compRightBackDirection);
         rightFrontDrive.setDirection(UtilityValues.compRightFrontDirection);
 
+        pivotServo = hardwareMap.servo.get("pivotServo");
+        clawServo = hardwareMap.servo.get("clawServo");
 
     }
 
