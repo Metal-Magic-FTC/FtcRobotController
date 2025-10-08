@@ -28,16 +28,26 @@ public class RedBack extends LinearOpMode {
 
         if (isStopRequested()) return;
 
-        intakeMotor.setPower(1);
+        intakeMotor.setPower(0);
 
         // Sequence of autonomous (each with a stop + 250ms pause)
-        runPath(paths.shoot(), 250);
-        runPath(paths.toIntake1(), 250);
-        runPath(paths.intake1(), 250);
-        runPath(paths.shoot2(), 250);
-        runPath(paths.toIntake2(), 250);
-        runPath(paths.intake2(), 250);
-        runPath(paths.shoot3(), 250);
+        runPath(paths.shoot(), 250, 0.75);
+
+        runPath(paths.toIntake1(), 250, 0.75);
+        intakeMotor.setPower(1);
+
+        runPath(paths.intake1(), 250, 0.5);
+        intakeMotor.setPower(0);
+
+        runPath(paths.shoot2(), 250, 0.75);
+
+        runPath(paths.toIntake2(), 250, 0.75);
+        intakeMotor.setPower(1);
+
+        runPath(paths.intake2(), 250, 0.5);
+        intakeMotor.setPower(0);
+
+        runPath(paths.shoot3(), 250, 0.75);
 
         //intakeMotor.setPower(0);
 
@@ -71,7 +81,10 @@ public class RedBack extends LinearOpMode {
         telemetry.update();
     }
 
-    private void runPath(PathChain path, int stopDelayMs) {
+    private void runPath(PathChain path, int stopDelayMs, double speed) {
+
+        follower.setMaxPower(speed); // 0.6 of normal power
+
         follower.followPath(path);
 
         // run until path done
@@ -79,7 +92,6 @@ public class RedBack extends LinearOpMode {
             follower.update();
         }
 
-        follower.setMaxPower(0.9); // 0.6 of normal power
 
         follower.breakFollowing();
 
