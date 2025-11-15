@@ -13,6 +13,7 @@ public class ServoTest extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
 
         testServo = hardwareMap.servo.get("pivotServo");
+
         waitForStart();
 
         boolean bWasPressed = false;
