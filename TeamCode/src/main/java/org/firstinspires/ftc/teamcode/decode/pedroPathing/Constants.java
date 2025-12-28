@@ -39,8 +39,8 @@ public class Constants {
             .yVelocity(53.953);
 
     public static PinpointConstants localizerConstants = new PinpointConstants()
-            .forwardPodY(0)
-            .strafePodX(-7)
+            .forwardPodY(4)
+            .strafePodX(0)
             .distanceUnit(DistanceUnit.INCH)
             .hardwareMapName("odo")
             .encoderResolution(
