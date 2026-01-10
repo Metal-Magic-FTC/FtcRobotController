@@ -91,7 +91,7 @@ public class GeneratedPathsRedBackV4 {
     public PathChain shoot2() {
         return new PathBuilder(follower)
                 .addPath(
-                        new BezierLine(new Pose(116, 84), SHOOT_POSE)
+                        new BezierLine(new Pose(110, 84), SHOOT_POSE) // x used to be 116
                 )
                 .setLinearHeadingInterpolation(Math.toRadians(0), Math.toRadians(41))
                 .build();
