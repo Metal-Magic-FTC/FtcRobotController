@@ -8,25 +8,11 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.*;
 
 import org.firstinspires.ftc.teamcode.decode.pedroPathing.Constants;
-import org.firstinspires.ftc.teamcode.decode.pedroPathing.autov2.redback.GeneratedPathsRedBackV2;
-import org.firstinspires.ftc.teamcode.decode.pedroPathing.autov2.redback.RedBackV2;
-import org.firstinspires.ftc.teamcode.decode.pedroPathing.autov2.redback.RedBackV3;
 import org.firstinspires.ftc.teamcode.decode.teleOp.CustomMecanumDrive;
 
 import java.util.List;
-
-import com.pedropathing.follower.Follower;
-import com.pedropathing.paths.PathChain;
-import com.qualcomm.hardware.limelightvision.*;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.*;
-
-import org.firstinspires.ftc.teamcode.decode.pedroPathing.Constants;
-import org.firstinspires.ftc.teamcode.decode.teleOp.CustomMecanumDrive;
 
 import java.util.Arrays;
-import java.util.List;
 
 @Autonomous(name = "! Blue Close Auto V2 FINAL", group = "Auto")
 public class BlueBack extends LinearOpMode {
