@@ -217,7 +217,7 @@ public class SpindexerV2 extends LinearOpMode {
             if (launchAllPressed && !autoLaunching) {
                 autoLaunching = true;
                 autoLaunchTarget = findClosestLoaded();
-                launchMotor.setPower(0.9); // spin to shooting speed
+                launchMotor.setPower(1); // spin to shooting speed
             }
 
             if (autoLaunching) {
