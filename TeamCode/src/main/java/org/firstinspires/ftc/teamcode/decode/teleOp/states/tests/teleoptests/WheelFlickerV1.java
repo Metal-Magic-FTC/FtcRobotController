@@ -175,9 +175,9 @@ public class WheelFlickerV1 extends LinearOpMode {
             }
 
             if (autoLaunching) {
-                spinMotorSpeed = 0.35;
+                spinMotorSpeed = 0.3;
             } else {
-                spinMotorSpeed = 0.38;
+                spinMotorSpeed = 0.35;
             }
 
             if (waitingForBall && intakeActive && !spinMotor.isBusy()) {
@@ -500,7 +500,7 @@ public class WheelFlickerV1 extends LinearOpMode {
         launchMotor = hardwareMap.get(DcMotorEx.class, "launchMotor");
         launchMotor.setDirection(DcMotor.Direction.REVERSE); // same as TeleOp_Flick_Launch
 
-        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(200, 0, 0, 17.8);
+        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(270, 0, 0, 14);
         launchMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
 
         launchMotor.setVelocity(0);
