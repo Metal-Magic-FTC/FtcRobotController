@@ -44,7 +44,7 @@ public class GeneratedPathsRed12BallClose {
                 .addPath(
                         new BezierLine(
                                 new Pose(107.26022704129466, 104.66047300630309, Math.toRadians(43)),
-                                new Pose(104.2, 79.809, Math.toRadians(0))
+                                new Pose(103.2, 79.809, Math.toRadians(0))
                         )
                 )
                 .setLinearHeadingInterpolation(
@@ -58,7 +58,7 @@ public class GeneratedPathsRed12BallClose {
         return new PathBuilder(follower)
                 .addPath(
                         new BezierLine(
-                                new Pose(104.2, 79.809, Math.toRadians(0)),
+                                new Pose(103.2, 79.809, Math.toRadians(0)),
                                 new Pose(126, 79, Math.toRadians(0))
                         )
                 )
@@ -71,7 +71,7 @@ public class GeneratedPathsRed12BallClose {
                 .addPath(
                         new BezierCurve(
                                 new Pose(126, 79, Math.toRadians(0)),
-                                new Pose(128, 77, Math.toRadians(90))
+                                new Pose(128, 78, Math.toRadians(90))
                         )
                 )
                 .setLinearHeadingInterpolation(
@@ -128,8 +128,9 @@ public class GeneratedPathsRed12BallClose {
     public PathChain shoot3() {
         return new PathBuilder(follower)
                 .addPath(
-                        new BezierLine(
+                        new BezierCurve(
                                 new Pose(126, 55, Math.toRadians(0)),
+                                new Pose(109.05707981278215, 62.47068594135381),
                                 new Pose(107.26022704129466, 104.66047300630309, Math.toRadians(43))
                         )
                 )
