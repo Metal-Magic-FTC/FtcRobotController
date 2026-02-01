@@ -10,14 +10,11 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.teamcode.decode.pedroPathing.Constants;
 
-@TeleOp(name = "Aryan Turret Face Red Corner (LIVE)", group = "Test")
+@TeleOp(name = "Aryan Turret Face Red Corner", group = "Test")
 public class AryanTurret extends LinearOpMode {
 
-    // Red side corner
-    private static final double TARGET_X = 144.0;
+    private static final double TARGET_X = 130.0;
     private static final double TARGET_Y = 144.0;
-
-    // Turret safety limits
     private static final int TURRET_MIN = -275;
     private static final int TURRET_MAX = 100;
 
@@ -27,14 +24,13 @@ public class AryanTurret extends LinearOpMode {
     DcMotor turretMotor;
     Follower follower;
 
-    // Start pose (ONLY for initialization)
     public static final Pose START_POSE =
             new Pose(108, 130.2926713735558, Math.toRadians(180));
 
     @Override
     public void runOpMode() {
 
-        // --- Hardware ---
+        // init ts
         turretMotor = hardwareMap.get(DcMotor.class, "turretMotor");
 
         turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -44,7 +40,7 @@ public class AryanTurret extends LinearOpMode {
         turretMotor.setDirection(DcMotorSimple.Direction.FORWARD);
         turretMotor.setPower(0.6);
 
-        // --- Pedro follower ---
+        // pedro pedro pedro
         follower = Constants.createFollower(hardwareMap);
         follower.setPose(START_POSE);
 
@@ -52,7 +48,7 @@ public class AryanTurret extends LinearOpMode {
 
         while (opModeIsActive()) {
 
-            // VERY IMPORTANT: update Pedro every loop
+
             follower.update();
 
             // --- LIVE pose ---
