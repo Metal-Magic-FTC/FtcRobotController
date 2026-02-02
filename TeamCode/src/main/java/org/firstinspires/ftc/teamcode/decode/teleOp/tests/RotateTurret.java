@@ -11,7 +11,7 @@ import com.pedropathing.follower.Follower;
 
 import org.firstinspires.ftc.teamcode.decode.pedroPathing.Constants;
 
-@Disabled
+//@Disabled
 @TeleOp(name="!Turret Manual Test")
 public class RotateTurret extends LinearOpMode {
 
@@ -71,6 +71,8 @@ public class RotateTurret extends LinearOpMode {
                 turret.rotateTurret(0);
             }
 
+            telemetry.addData("turret", turret.getTurretPosition());
+            telemetry.addData("turret", turret.getTargetTurretPosition());
             telemetry.update();
         }
     }
