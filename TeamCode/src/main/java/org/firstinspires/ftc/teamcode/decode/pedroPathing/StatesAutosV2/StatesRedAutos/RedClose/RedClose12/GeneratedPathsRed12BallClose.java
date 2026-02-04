@@ -15,7 +15,7 @@ public class GeneratedPathsRed12BallClose {
 
     //public static final Pose START_POSE = new Pose(118.157, 128.629, Math.toRadians(45));
     public static final Pose START_POSE =
-            new Pose(108, 130.2926713735558, Math.toRadians(180));
+            new Pose(108, 130, Math.toRadians(180));
 
     public GeneratedPathsRed12BallClose(Follower follower) {
         this.follower = follower;
@@ -29,7 +29,7 @@ public class GeneratedPathsRed12BallClose {
                         new BezierLine(
                                 START_POSE,
                                 //new Pose(91.371, 102.034, Math.toRadians(45))
-                                new Pose(107.26022704129466, 104.66047300630309, Math.toRadians(45))
+                                new Pose(107, 105, Math.toRadians(45))
                         )
                 )
                 .setLinearHeadingInterpolation(
