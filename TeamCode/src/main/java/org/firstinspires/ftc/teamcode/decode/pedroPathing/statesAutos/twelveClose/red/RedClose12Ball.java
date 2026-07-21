@@ -44,7 +44,7 @@ public class RedClose12Ball extends LinearOpMode {
     private static final int[] OUTTAKE_POS = {500, 0, 250};
     private static final int[] INTAKE_POS  = {125, 375, 625};
 
-    private double spinMotorSpeed = 0.38;
+    private double spinMotorSpeed = 0.33;
 
     private boolean intakeActive = false;
     private boolean waitingToRotate = false;
@@ -200,7 +200,8 @@ public class RedClose12Ball extends LinearOpMode {
         runPath(paths.shoot4(), 0, 1);
 
         //shootAllPattern(pattern);
-        shootAll();
+        //shootAll();
+        shootAllLast();
 
         runPath(paths.leave(), 0, 1);
         intakeMotor.setPower(-0.6);
@@ -659,6 +660,39 @@ public class RedClose12Ball extends LinearOpMode {
         sleep(200);
 
         int endPosition = spinMotor.getCurrentPosition() + 500;
+        spinMotor.setTargetPosition(endPosition);
+        spinMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        spinMotor.setPower(0.3);
+
+        while (opModeIsActive() && spinMotor.isBusy()) {
+            // let balls fire naturally
+        }
+
+        spinMotor.setPower(0);
+
+        flickMotor.setPower(1);
+        sleep(200);
+        flickMotor.setPower(0);
+
+        slots[0] = Ball.EMPTY;
+        slots[1] = Ball.EMPTY;
+        slots[2] = Ball.EMPTY;
+
+        index = (index + 2) % 3;
+
+        intakeMotor.setPower(-0.6);
+
+    }
+
+    private void shootAllLast() {
+
+        intakeMotor.setPower(0);
+
+        flickMotor.setPower(1);
+        launchMotor.setVelocity(1700);
+        sleep(200);
+
+        int endPosition = spinMotor.getCurrentPosition() + 600;
         spinMotor.setTargetPosition(endPosition);
         spinMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
         spinMotor.setPower(0.3);
