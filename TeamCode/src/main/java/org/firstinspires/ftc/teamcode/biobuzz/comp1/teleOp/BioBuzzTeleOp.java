@@ -17,6 +17,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.FlywheelSpeedTable;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.LauncherConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.advanced.Flywheel;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.HiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretController;
@@ -58,19 +59,16 @@ import java.util.List;
  *   DPAD UP         - transfer feed speed: slow (default) <-> full
  *   DPAD DOWN       - launcher kP: 0.001 -> 0.0012 -> 0.0015 -> 0.00162 -> 0.0018 -> back to 0.001
  *   B / A / X       - launcher FIXED speed 1555 / 1605 / 1505 (press the same one again = back to auto distance)
- *   dpad left/right - manual turret while auto aim is off (left = counter-clockwise)
  *
- * gamepad2:
- *   A               - toggle turret auto aim (on at start)
- *   B               - forget the pose and re-localize from the tags
+ * gamepad2 (TURRET - starts in LOCK):
+ *   A               - AUTO: turret aims at the HIVE (once the robot is localized)
+ *   Y               - MANUAL: left stick X turns the turret at a set SPEED (left = counter-clockwise);
+ *                     stick centered = stop and hold. Limits still apply.
+ *   B               - LOCK: turret held at 0 (straight out the FRONT)
+ *   BACK            - "the turret points at the FRONT right now": makes this 0 deg (fixes a slipped encoder).
+ *                     Stays in the current mode. Best done in MANUAL after lining the turret up.
+ *   dpad up / down  - MANUAL speed +/- 50 ticks/s (start 150, range 50 - 600; 400 ticks = one turret turn)
  *   X               - toggle continuous vision correction (on at start)
- *   dpad up / down  - launcher speed trim +/- 2% (all speeds)
- *   TURRET FAILSAFE:
- *   left stick X    - MANUAL OVERRIDE while held: turns the turret (left = counter-clockwise), beats auto aim.
- *                     Limits still apply.
- *   Y               - turret to 0 (straight out the FRONT) and hold. A = back to auto aim.
- *   BACK            - "the turret points at the FRONT right now": makes this 0 deg (fixes a slipped encoder),
- *                     then holds there. Point it at the front first (left stick), then press BACK.
  */
 @TeleOp(name = "BioBuzz TeleOp (Red)", group = "BioBuzz")
 public class BioBuzzTeleOp extends LinearOpMode {
@@ -100,11 +98,18 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
     private static final double SLOW_MODE_SCALE = 0.4;
 
-    // ======================= TURRET FAILSAFE (gamepad2) =======================
-    /** gamepad2 left stick X beyond this = manual turret override. */
-    private static final double TURRET_OVERRIDE_DEADBAND = 0.15;
-    /** gamepad2 Y / BACK: hold the turret at 0 deg until A turns auto aim back on. */
-    private boolean turretHome = false;
+    // ======================= TURRET MODES (gamepad2) =======================
+    /** A = AUTO (aim at the HIVE), Y = MANUAL (left stick), B = LOCK (hold 0). Starts in LOCK. */
+    private enum TurretMode { AUTO, MANUAL, LOCK }
+    private TurretMode turretMode = TurretMode.LOCK;
+    /** gamepad2 left stick X beyond this moves the turret in MANUAL. */
+    private static final double TURRET_STICK_DEADBAND = 0.1;
+    /** MANUAL: full stick = this turret speed (encoder ticks/s; 400 ticks = one turret turn). gp2 dpad up/down. */
+    private static final double MANUAL_SPEED_START_TPS = 150; // ~135 deg/s
+    private static final double MANUAL_SPEED_STEP_TPS = 50;
+    private static final double MANUAL_SPEED_MIN_TPS = 50;
+    private static final double MANUAL_SPEED_MAX_TPS = 600;
+    private double manualSpeedTps = MANUAL_SPEED_START_TPS;
     private int rezeroCount = 0;
 
     // ======================= TURN FEEL =======================
@@ -165,7 +170,13 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private Follower follower;
     private Limelight3A limelight;
     private TurretController turret;
-    private final RedHiveGoal goal = new RedHiveGoal(0);
+    /** The HIVE the turret aims at and the launcher measures distance to. BioBuzzTeleOpBlue overrides createGoal(). */
+    private final HiveGoal goal = createGoal();
+
+    /** RED HIVE. Override for another alliance (everything else in this TeleOp is the same on both sides). */
+    protected HiveGoal createGoal() {
+        return new RedHiveGoal(0);
+    }
     private final ElapsedTime clock = new ElapsedTime();
 
     /** {time sec, x, y, heading} so a sighting can be matched with the pose from when the photo was taken. */
@@ -228,7 +239,6 @@ public class BioBuzzTeleOp extends LinearOpMode {
             telemetry.update();
         }
 
-        boolean autoAim = true;
         while (opModeIsActive()) {
             bulk.update(); // FIRST: one fresh read of every hub's encoders / velocities this loop
 
@@ -242,49 +252,43 @@ public class BioBuzzTeleOp extends LinearOpMode {
             updateVision(pose);
             pose = follower.pose();
 
-            if (gamepad2.aWasPressed()) autoAim = !autoAim;
             if (gamepad2.xWasPressed()) visionCorrection = !visionCorrection;
-            if (gamepad2.bWasPressed()) relocalize();
-            // ---- TURRET FAILSAFE (gamepad2) ----
-            if (gamepad2.yWasPressed()) {        // go to 0 (front) and hold; A resumes auto aim
-                autoAim = false;
-                turretHome = true;
-            }
+
+            // ---- TURRET MODES (gamepad2): A auto, Y manual, B lock at 0 ----
+            TurretMode before = turretMode;
+            if (gamepad2.aWasPressed()) turretMode = TurretMode.AUTO;
+            if (gamepad2.yWasPressed()) turretMode = TurretMode.MANUAL;
+            if (gamepad2.bWasPressed()) turretMode = TurretMode.LOCK;
+            if (turretMode != before) turret.resetHeadingTracking(); // fresh start for the new mode's control
+            if (gamepad2.dpadUpWasPressed()) manualSpeedTps = Math.min(MANUAL_SPEED_MAX_TPS, manualSpeedTps + MANUAL_SPEED_STEP_TPS);
+            if (gamepad2.dpadDownWasPressed()) manualSpeedTps = Math.max(MANUAL_SPEED_MIN_TPS, manualSpeedTps - MANUAL_SPEED_STEP_TPS);
             boolean justRezeroed = false;
-            if (gamepad2.backWasPressed()) {     // "it's pointing at the front NOW": this becomes 0 deg
+            if (gamepad2.backWasPressed()) {     // "the turret points at the FRONT right now": this becomes 0 deg
                 turret.rezero();
                 justRezeroed = true;
-                autoAim = false;
-                turretHome = true;               // hold here (= the new 0) until A
                 rezeroCount++;
             }
-            if (autoAim || gamepad1.dpad_left || gamepad1.dpad_right) turretHome = false;
-            double gp2Stick = -gamepad2.left_stick_x; // stick left = counter-clockwise (+)
-            boolean override = Math.abs(gp2Stick) > TURRET_OVERRIDE_DEADBAND;
 
             double targetDeg = Double.NaN;
             if (justRezeroed) {
                 // This loop's bulk-read angle is from BEFORE the reset: don't act on it. Fresh reading next loop.
                 turret.stop();
-            } else if (override) {
-                // Manual override beats everything (auto aim, homing) while the stick is held. Limits still apply.
-                turret.manual(gp2Stick);
-                turretHome = false;
-            } else if (turretHome) {
+            } else if (turretMode == TurretMode.MANUAL) {
+                double stick = -gamepad2.left_stick_x; // stick left = counter-clockwise (+)
+                turret.manualSpeed(Math.abs(stick) > TURRET_STICK_DEADBAND ? stick * manualSpeedTps : 0);
+            } else if (turretMode == TurretMode.LOCK) {
                 turret.driveTo(0);
                 targetDeg = 0;
-            } else if (!autoAim) {
-                turret.manual((gamepad1.dpad_left ? 1 : 0) - (gamepad1.dpad_right ? 1 : 0));
             } else if (localized) {
                 goal.update(pose.y());
                 targetDeg = turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y());
             } else {
-                turret.stop(); // do not know where the goal is yet
+                turret.stop(); // AUTO but the robot isn't located yet: don't know where the goal is
             }
 
             updateMechanisms(pose);
 
-            addTelemetry(pose, targetDeg, autoAim);
+            addTelemetry(pose, targetDeg, turretMode == TurretMode.AUTO);
             telemetry.update();
         }
 
@@ -353,8 +357,6 @@ public class BioBuzzTeleOp extends LinearOpMode {
         if (gamepad1.bWasPressed()) fixedTps = fixedTps == FIXED_B_TPS ? Double.NaN : FIXED_B_TPS;
         if (gamepad1.aWasPressed()) fixedTps = fixedTps == FIXED_A_TPS ? Double.NaN : FIXED_A_TPS;
         if (gamepad1.xWasPressed()) fixedTps = fixedTps == FIXED_X_TPS ? Double.NaN : FIXED_X_TPS;
-        if (gamepad2.dpadUpWasPressed()) speedTrim += TRIM_STEP;
-        if (gamepad2.dpadDownWasPressed()) speedTrim = Math.max(0.5, speedTrim - TRIM_STEP);
         launchTargetTps = speedTrim * (Double.isNaN(fixedTps) ? FlywheelSpeedTable.velocityFor(shotDistanceIn) : fixedTps);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTargetTps)); // must run every loop
     }
@@ -366,7 +368,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Launcher", "%s  target %.0f  actual %.0f ticks/s  (%s)",
                 launcher.isBoosting() ? "BOOST" : atSpeed ? "READY" : "spinning up",
                 launchTargetTps, v, Double.isNaN(fixedTps) ? "AUTO from distance" : "FIXED - press again for auto");
-        telemetry.addData("Speed trim (gp2 dpad U/D)", "x%.2f", speedTrim);
+        telemetry.addData("Speed trim", "x%.2f (fixed)", speedTrim);
         telemetry.addData("Launcher kP (gp1 dpad down)", "%.4f", Flywheel.KP);
         telemetry.addData("Launcher RPM", "%.0f / %.0f   power %.2f   battery %.1f V", launcher.getRPM(),
                 Flywheel.ticksPerSecToRpm(launchTargetTps), launcher.lastPower(), launcher.batteryVoltage());
@@ -599,7 +601,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("ODO POSE", "x %.1f  y %.1f  heading %.1f°", pose.x(), pose.y(),
                 Math.toDegrees(pose.heading()));
         telemetry.addLine("gp1: LT shoot | RT intake | Y intake dir | B/A/X = 1555/1605/1505 | LB ramp | RB slow | dpad up feed speed | dpad down kP");
-        telemetry.addLine("gp2: A auto aim | B re-localize | X vision | dpad U/D speed trim");
+        telemetry.addLine("gp2: A turret AUTO | Y MANUAL (left stick) | B LOCK at 0 | BACK = turret 0 here | dpad U/D manual speed | X vision");
         if (launcherReady && opModeIsActive()) addMechanismTelemetry();
         telemetry.addData("Localization", localized ? "LOCALIZED" : "SEARCHING: " + lockStatus);
         telemetry.addData("Robot", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
@@ -610,12 +612,14 @@ public class BioBuzzTeleOp extends LinearOpMode {
         addTiltTelemetry(lastRedTilt);
         addTiltTelemetry(lastBlueTilt);
         telemetry.addLine();
-        boolean override = Math.abs(gamepad2.left_stick_x) > TURRET_OVERRIDE_DEADBAND;
-        telemetry.addData("Turret mode", override ? "MANUAL OVERRIDE (gp2 stick)"
-                : turretHome ? "HOLD AT 0 (gp2 A = back to auto aim)"
-                : autoAim ? "auto aim" : "manual (gp1 dpad L/R)");
+        telemetry.addData("Turret mode", turretMode == TurretMode.AUTO
+                ? (localized ? "AUTO (aiming at the HIVE)" : "AUTO - waiting to localize, turret still")
+                : turretMode == TurretMode.MANUAL ? "MANUAL (gp2 left stick)" : "LOCK at 0");
+        telemetry.addData("Manual speed (gp2 dpad U/D)", "%.0f ticks/s at full stick (~%.0f°/s)  turret now %.0f°/s",
+                manualSpeedTps, TurretConstants.ticksToDeg(manualSpeedTps), turret.velocityDeg());
         if (rezeroCount > 0) telemetry.addData("Turret re-zeroed (gp2 BACK)", "%d time(s)", rezeroCount);
-        telemetry.addData("Aiming at", "%s cell", goal.aimingTop() ? "TOP" : "BOTTOM");
+        telemetry.addData("Aiming at", "%s HIVE, %s cell (%.1f, %.1f)", goal.name(),
+                goal.aimingTop() ? "TOP" : "BOTTOM", goal.x(), goal.y());
         double cur = turret.angleDeg();
         telemetry.addData("Turret", "%.1f°  (limits %.0f .. %.0f)", cur, TurretConstants.MIN_DEG, TurretConstants.MAX_DEG);
         if (!Double.isNaN(targetDeg)) {
