@@ -266,26 +266,6 @@ public class TurretController {
         return lastPower;
     }
 
-    // ======================= MANUAL SPEED (gamepad2 manual mode) =======================
-    /** Extra power per deg/s the turret is slower (or faster) than asked in manualSpeed(). */
-    public static double SPEED_KP = 0.002;
-
-    /**
-     * Turn at a SPEED (encoder ticks/s, + = counter-clockwise) instead of a raw power: KV feedforward for the speed
-     * asked, plus SPEED_KP on the speed error, plus KS to break friction. 0 = slow down and stop (then the motor's
-     * BRAKE holds it). Hard limits, MAX_POWER and the slew limits still apply.
-     */
-    public void manualSpeed(double ticksPerSec) {
-        heldTarget = Double.NaN;
-        double targetDegS = TurretConstants.ticksToDeg(ticksPerSec);
-        if (Math.abs(targetDegS) < 1e-6) {
-            setPowerLimited(0, angleDeg()); // ramps down at the decel rate, no slam
-            return;
-        }
-        double power = KV * targetDegS + SPEED_KP * (targetDegS - velocityDeg()) + Math.signum(targetDegS) * KS;
-        setPowerLimited(Range.clip(power, -1, 1), angleDeg());
-    }
-
     /** stick: -1..1, positive = counter-clockwise. Soft limits still apply. */
     public void manual(double stick) {
         heldTarget = Double.NaN;
