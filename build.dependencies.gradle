@@ -3,10 +3,15 @@ repositories {
     google() // Needed for androidx
 
     maven { url = 'https://maven.brott.dev/' }
-    maven { url= 'https://maven.pedropathing.com/' }
-    maven { url 'https://repo.dairy.foundation/releases/'}
+    maven { url = 'https://maven.pedropathing.com/' }
     maven { url = "https://mymaven.bylazar.com/releases" }
-    maven { url "https://repo.dairy.foundation/releases" }
+    // FrozenMilk "Dairy" repo: the only artifact still fetched from it is dev.frozenmilk.sinister:Sloth, and it is not
+    // ours - com.pedropathing:tuning depends on it and its autotune classes call dev.frozenmilk.sinister.* at runtime
+    // (Hooks, TunerScanner), so the jar cannot be removed without breaking Pedro's own AutoTune (verified: excluding it
+    // leaves dangling references in the APK -> NoClassDefFoundError in every tuning OpMode). What DOES conflict with
+    // Pedro Pathing 3 is Sloth hot reload, and none of that is in this build any more: no dev.frozenmilk:Load on the
+    // buildscript classpath and no dev.frozenmilk.sinister.sloth.load plugin (see TeamCode/build.gradle).
+    maven { url = "https://repo.dairy.foundation/releases" }
 }
 
 dependencies {
@@ -19,12 +24,13 @@ dependencies {
     implementation 'org.firstinspires.ftc:FtcCommon:12.0.0'
     implementation 'org.firstinspires.ftc:Vision:12.0.0'
     implementation 'androidx.appcompat:appcompat:1.2.0'
-    implementation 'com.pedropathing:revhub:3.0.0'
-    implementation 'com.pedropathing:tuning:1.0.0'
 
     // Pedro Pathing 3 + AutoTune (robot-hosted tuning page at http://192.168.43.1:10158)
     implementation 'com.pedropathing:revhub:3.0.2'
-    implementation 'com.pedropathing:tuning:1.0.1' // 1.0.2 crashes at startup (TunerScanner NPE); 1.0.1 matches the official quickstart
+    // 1.0.2 crashes at startup (TunerScanner NPE); 1.0.1 matches the official quickstart.
+    // Do NOT exclude dev.frozenmilk.sinister:Sloth from this: the autotune classes reference it at runtime, so removing
+    // it makes the tuner OpModes crash instead of removing a conflict.
+    implementation 'com.pedropathing:tuning:1.0.1'
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
 }
 
