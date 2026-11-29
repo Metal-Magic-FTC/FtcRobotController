@@ -14,11 +14,11 @@ import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
 
 /**
  * TURRET FIX - RED, PINPOINT ODOMETRY ONLY (no Limelight): drive around, the turret always points at the inside of
- * a red HIVE cell, picked by which half of the field the robot is in (TurretFixField):
+ * a red HIVE cell, picked by which half of the field the robot is in:
  *   robot Y > 72 (far / red wall half)  -> RED WALL cell (tags 30-33)
  *   robot Y < 72 (audience half)        -> AUDIENCE cell (tags 34-37)
- * Aim point of each cell = the middle of that cell's MEASURED tags (or the aim point typed into TurretFixField).
- * Until a cell's tags are measured there is nothing to aim at: the turret holds 0 and telemetry says so.
+ * Targets are the estimated cell centers in this file (RED_WALL_TARGET / AUDIENCE_TARGET): red wall (59.25, 87.44),
+ * audience (59.25, 56.56). Nothing else (no Limelight, no tag tables) is needed.
  * It only switches after crossing the Y = 72 line by SIDE_HYSTERESIS_IN, so it doesn't flip back and forth on it.
  *
  * NO PID at all (not in this code, not in the motor hub) and no TurretController: every loop it works out the turret
@@ -48,20 +48,28 @@ public class TurretFixOdoAim extends LinearOpMode {
 
     /** Start spot: center of the robot, facing the audience. */
     public static final Pose START = new Pose(28.9, 133.5, Math.toRadians(270));
-    /** Robot must be this far past Y = 72 before the target cell switches sides. */
+    // ======================= HIVE TARGETS (estimated from the competition manual) =======================
+    // Red HIVE line X = 72 - 25.5/2 = 59.25 (Fig 9-10). Cell centers along the HIVE = pivot line Y 72 +/- (42.91 - 12.04)/2
+    // = +/-15.44 (Fig 9-9). Nudge these if shots land consistently to one side.
+    /** Robot on the far / red wall half (Y > 72): RED WALL cell, tags 30-33. */
+    public static final double RED_WALL_TARGET_X = 59.25, RED_WALL_TARGET_Y = 87.44;
+    /** Robot on the audience half (Y < 72): AUDIENCE cell, tags 34-37. */
+    public static final double AUDIENCE_TARGET_X = 59.25, AUDIENCE_TARGET_Y = 56.56;
+    /** Field half line that decides the side (the field is 144 in deep). */
+    public static final double HALF_LINE_Y = 72.0;
+    /** Robot must be this far past the half line before the target switches sides. */
     public static final double SIDE_HYSTERESIS_IN = 3.0;
+
     /** true = aiming at the RED WALL cell, false = the AUDIENCE cell. Starts from START's side. */
-    private boolean redWallSide = START.y() > TurretFixField.HALF_LINE_Y;
-    /** Aim point of the chosen cell (TurretFixField: from the MEASURED tags). NaN = not measured -> no aiming. */
-    private double targetX = Double.NaN, targetY = Double.NaN;
+    private boolean redWallSide = START.y() > HALF_LINE_Y;
+    private double targetX = RED_WALL_TARGET_X, targetY = RED_WALL_TARGET_Y;
 
     /** Pick the cell for the robot's field Y (with hysteresis) and set targetX / targetY. */
     private void updateSide(double robotY) {
-        if (robotY > TurretFixField.HALF_LINE_Y + SIDE_HYSTERESIS_IN) redWallSide = true;
-        else if (robotY < TurretFixField.HALF_LINE_Y - SIDE_HYSTERESIS_IN) redWallSide = false;
-        double[] aim = TurretFixField.aimPoint(redWallSide ? 1 : -1);
-        targetX = aim == null ? Double.NaN : aim[0];
-        targetY = aim == null ? Double.NaN : aim[1];
+        if (robotY > HALF_LINE_Y + SIDE_HYSTERESIS_IN) redWallSide = true;
+        else if (robotY < HALF_LINE_Y - SIDE_HYSTERESIS_IN) redWallSide = false;
+        targetX = redWallSide ? RED_WALL_TARGET_X : AUDIENCE_TARGET_X;
+        targetY = redWallSide ? RED_WALL_TARGET_Y : AUDIENCE_TARGET_Y;
     }
 
     // ======================= TURRET =======================
@@ -169,8 +177,7 @@ public class TurretFixOdoAim extends LinearOpMode {
             updateSide(pose.y());
             double desired = desiredDeg(pose.x(), pose.y(), pose.heading());
             // 2. Wrapping: the equivalent angle inside the limits, closest to where the turret is already going
-            boolean haveAim = !Double.isNaN(targetX) && !Double.isNaN(targetY); // cell measured?
-            targetDeg = autoAim && haveAim ? chooseWrapped(desired, targetDeg) : 0;
+            targetDeg = autoAim ? chooseWrapped(desired, targetDeg) : 0;
             // 3. Ticks, kept inside the AIM limits (inside the hard stops), then fixed power toward it
             targetTicks = (int) Math.max(degToTicks(TurretConstants.MIN_DEG),
                     Math.min(degToTicks(TurretConstants.MAX_DEG), Math.round(targetDeg / 360.0 * TurretConstants.TICKS_PER_TURRET_REV)));
@@ -188,12 +195,8 @@ public class TurretFixOdoAim extends LinearOpMode {
             telemetry.addData("Turret control", USE_PIDF ? "PIDF  " + pid.terms()
                     : String.format(java.util.Locale.US, "FIXED %.2f power (no PID)", TURRET_POWER));
             telemetry.addData("Pose (B = reset)", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
-            if (haveAim) {
-                telemetry.addData("Aim point", "(%.1f, %.1f), %.1f in away, %+.1f° from robot front", targetX, targetY,
-                        Math.hypot(targetX - pose.x(), targetY - pose.y()), desired);
-            } else {
-                telemetry.addData("Aim point", "NOT MEASURED - fill in this cell's tags in TurretFixField. Holding 0.");
-            }
+            telemetry.addData("Aim point", "(%.1f, %.1f), %.1f in away, %+.1f° from robot front", targetX, targetY,
+                    Math.hypot(targetX - pose.x(), targetY - pose.y()), desired);
             telemetry.addData("Turret target", "%+.1f°  = %+d ticks", targetDeg, targetTicks);
             telemetry.addData("Turret now", "%+d ticks (%+.1f°)  off by %+d ticks  power %.2f%s", now,
                     TurretConstants.ticksToDeg(now), targetTicks - now, lastPower,
