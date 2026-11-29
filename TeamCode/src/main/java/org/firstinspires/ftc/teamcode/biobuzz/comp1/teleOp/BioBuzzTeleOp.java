@@ -29,9 +29,6 @@ import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
 import java.util.ArrayDeque;
 import java.util.List;
 
-
-// two shot bursts with 0.75 sec gap in between
-
 /**
  * RED TeleOp: drive anywhere, the Limelight finds the robot on the field from the AprilTags under the HIVE cells
  * (accounting for which way each HIVE is tipped), Pedro keeps tracking it with the Pinpoint, and the turret aims at
@@ -67,7 +64,8 @@ import java.util.List;
  *   A               - toggle turret auto aim (on at start)
  *   B               - forget the pose and re-localize from the tags
  *   X               - toggle continuous vision correction (on at start)
- *   dpad up / down  - launcher speed trim +/- 2% (all speeds)
+ *   dpad up / down  - time between shots: up = slower (longer gap), down = faster (shorter gap)
+ *   left/right bumpers - launcher speed trim -2% / +2% (all speeds)
  *   TURRET FAILSAFE:
  *   left stick X    - MANUAL OVERRIDE while held: turns the turret (left = counter-clockwise), beats auto aim.
  *                     Limits still apply.
@@ -139,15 +137,20 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean fullTransfer = true; // starts at 0.8; gamepad1 dpad up toggles to 0.6
     private double lowestWhileShootingTps = Double.NaN;
     private boolean wasShooting = false;
-    private static final int BURST_COUNT = 2;
-    private static final int BALLS_PER_BURST = 2;
-    private static final double BURST_FEED_SEC = 1.20;
-    private static final double BURST_GAP_SEC = 0.75;
-    private static final double PASS_MIN_GAP_SEC = 0.15;
-    private int burstIndex = BURST_COUNT;
-    private boolean bursting = false;
-    private double burstStartSec = 0;
-    private int ballsPassed = 0;
+    /** One ball per feed pulse, then a gap. A pulse ends when a ball actually passes the wheel (dip boost). */
+    private static final double SHOT_FEED_SEC = 0.80;    // fallback only: stop the pulse after this if no dip is seen
+    private static final double PASS_MIN_GAP_SEC = 0.15; // ignore the wheel bobbing twice for the same ball
+    /** Gap between shots, tuned with gamepad2 dpad UP (slower) / DOWN (faster). */
+    private static final double SHOT_GAP_STEP = 0.25;
+    private static final double SHOT_GAP_MIN = 0.25;
+    private static final double SHOT_GAP_MAX = 5.0;
+    private double shotGapSec = 2.00;
+    private boolean feedingShot = false;
+    private double shotPhaseStartSec = 0;
+    private int shotsFired = 0;
+    private double lastShotSec = Double.NaN;
+    private double prevShotSec = Double.NaN;
+    private double lastShotIntervalSec = Double.NaN;
     private boolean armedForPass = false;
     private boolean wasBoosting = false;
     private double lastPassSec = -1.0;
@@ -354,36 +357,39 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
         if (shooting && !wasShooting) {
             lowestWhileShootingTps = Double.NaN;
-            burstIndex = 0;
-            bursting = true;
-            ballsPassed = 0;
-            burstStartSec = now;
+            shotsFired = 0;
+            feedingShot = false;
+            lastShotSec = Double.NaN;
+            prevShotSec = Double.NaN;
+            lastShotIntervalSec = Double.NaN;
+            shotPhaseStartSec = now - shotGapSec; // the first ball goes as soon as the trigger is held
         }
         wasShooting = shooting;
         if (shooting) {
             lowestWhileShootingTps = Double.isNaN(lowestWhileShootingTps) ? wheel : Math.min(lowestWhileShootingTps, wheel);
-        } else {
-            burstIndex = BURST_COUNT;
-            bursting = false;
         }
+        if (gamepad2.dpadDownWasPressed()) shotGapSec = Math.max(SHOT_GAP_MIN, shotGapSec - SHOT_GAP_STEP);
+        if (gamepad2.dpadUpWasPressed()) shotGapSec = Math.min(SHOT_GAP_MAX, shotGapSec + SHOT_GAP_STEP);
+
+        // One ball, then a gap, then the next ball, repeating while the trigger is held.
         boolean feeding = false;
-        if (shooting && burstIndex < BURST_COUNT) {
-            double phase = now - burstStartSec;
-            if (bursting) {
-                if (ballThrough && ballsPassed < BALLS_PER_BURST) {
-                    ballsPassed++;
-                    lastPassSec = now;
+        if (shooting) {
+            double phase = now - shotPhaseStartSec;
+            if (feedingShot) {
+                if (ballThrough || phase >= SHOT_FEED_SEC) { // ball went past the wheel (or the fallback timeout)
+                    feedingShot = false;
+                    shotPhaseStartSec = now;
+                    prevShotSec = lastShotSec;
+                    lastShotSec = now;
+                    shotsFired++;
+                    if (!Double.isNaN(prevShotSec)) lastShotIntervalSec = lastShotSec - prevShotSec;
+                    if (ballThrough) lastPassSec = now;
+                } else {
+                    feeding = true;
                 }
-                feeding = ballsPassed < BALLS_PER_BURST && phase < BURST_FEED_SEC;
-                if (!feeding) {
-                    bursting = false;
-                    burstIndex++;
-                    burstStartSec = now;
-                }
-            } else if (phase >= BURST_GAP_SEC) {
-                bursting = true;
-                ballsPassed = 0;
-                burstStartSec = now;
+            } else if (phase >= shotGapSec) {
+                feedingShot = true;
+                shotPhaseStartSec = now;
                 feeding = true;
             }
         }
@@ -402,8 +408,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
         if (gamepad1.bWasPressed()) fixedTps = fixedTps == FIXED_B_TPS ? Double.NaN : FIXED_B_TPS;
         if (gamepad1.aWasPressed()) fixedTps = fixedTps == FIXED_A_TPS ? Double.NaN : FIXED_A_TPS;
         if (gamepad1.xWasPressed()) fixedTps = fixedTps == FIXED_X_TPS ? Double.NaN : FIXED_X_TPS;
-        if (gamepad2.dpadUpWasPressed()) speedTrim += TRIM_STEP;
-        if (gamepad2.dpadDownWasPressed()) speedTrim = Math.max(0.5, speedTrim - TRIM_STEP);
+        if (gamepad2.rightBumperWasPressed()) speedTrim += TRIM_STEP;
+        if (gamepad2.leftBumperWasPressed()) speedTrim = Math.max(0.5, speedTrim - TRIM_STEP);
         launchTargetTps = speedTrim * (Double.isNaN(fixedTps) ? FlywheelSpeedTable.velocityFor(shotDistanceIn) : fixedTps);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTargetTps)); // must run every loop
     }
@@ -415,7 +421,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Launcher", "%s  target %.0f  actual %.0f ticks/s  (%s)",
                 launcher.isBoosting() ? "BOOST" : atSpeed ? "READY" : "spinning up",
                 launchTargetTps, v, Double.isNaN(fixedTps) ? "AUTO from distance" : "FIXED - press again for auto");
-        telemetry.addData("Speed trim (gp2 dpad U/D)", "x%.2f", speedTrim);
+        telemetry.addData("Speed trim (gp2 LB/RB)", "x%.2f", speedTrim);
         telemetry.addData("Launcher kP (gp1 dpad down)", "%.4f", Flywheel.KP);
         telemetry.addData("Launcher RPM", "%.0f / %.0f   power %.2f   battery %.1f V", launcher.getRPM(),
                 Flywheel.ticksPerSecToRpm(launchTargetTps), launcher.lastPower(), launcher.batteryVoltage());
@@ -424,11 +430,13 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Flower ramp (LB)", gamepad1.left_bumper ? "DOWN" : "up");
         telemetry.addData("Intake (RT / Y)", intakeOn ? (intakeDirection > 0 ? "IN" : "OUT") : "off");
         boolean shootingNow = gamepad1.left_trigger > TRIGGER_DOWN;
+        double sinceShot = clock.seconds() - shotPhaseStartSec;
         telemetry.addData("Transfer (LT = shoot)", !shootingNow ? "down"
-                : burstIndex >= BURST_COUNT ? "done (release LT)"
-                : bursting ? String.format("BURST %d/%d  %d/%d balls through", burstIndex + 1, BURST_COUNT,
-                        ballsPassed, BALLS_PER_BURST)
-                : String.format("gap  (burst %d: %d balls)", burstIndex, ballsPassed));
+                : feedingShot ? String.format("SHOT %d: feeding", shotsFired + 1)
+                : String.format("gap: next shot in %.2f s", Math.max(0, shotGapSec - sinceShot)));
+        telemetry.addData("Gap between shots (gp2 dpad U/D)", "%s   last gap %s   shots %d",
+                String.format("%.2f s", shotGapSec),
+                Double.isNaN(lastShotIntervalSec) ? "-" : String.format("%.2f s", lastShotIntervalSec), shotsFired);
         telemetry.addData("Transfer speed (gp1 dpad up)", fullTransfer ? "FULL" : "slow");
         telemetry.addData("Lowest wheel speed while shooting", Double.isNaN(lowestWhileShootingTps) ? "-"
                 : String.format("%.0f ticks/s (%.0f%% of target)", lowestWhileShootingTps,
@@ -652,7 +660,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("ODO POSE", "x %.1f  y %.1f  heading %.1f°", pose.x(), pose.y(),
                 Math.toDegrees(pose.heading()));
         telemetry.addLine("gp1: LT shoot | RT intake | Y intake dir | B/A/X = 1555/1605/1505 | LB ramp | RB slow | dpad up feed speed | dpad down kP");
-        telemetry.addLine("gp2: A auto aim | B re-localize | X vision | dpad U/D speed trim");
+        telemetry.addLine("gp2: A auto aim | B re-localize | X vision | dpad U/D shot gap (up slower) | LB/RB speed trim");
         if (launcherReady && opModeIsActive()) addMechanismTelemetry();
         telemetry.addData("Localization", localized ? "LOCALIZED" : "SEARCHING: " + lockStatus);
         telemetry.addData("Robot", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
