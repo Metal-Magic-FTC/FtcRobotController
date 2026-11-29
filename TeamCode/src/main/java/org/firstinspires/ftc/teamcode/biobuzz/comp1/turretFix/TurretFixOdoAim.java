@@ -1,0 +1,224 @@
+package org.firstinspires.ftc.teamcode.biobuzz.comp1.turretFix;
+
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
+import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
+
+/**
+ * TURRET FIX - RED, PINPOINT ODOMETRY ONLY (no Limelight): drive around, the turret always points at the inside of
+ * the red HIVE.
+ *
+ * NO PID at all (not in this code, not in the motor hub) and no TurretController: every loop it works out the turret
+ * angle that points at the HIVE, picks the equivalent angle (+/- 360) that fits inside the limits and is closest to
+ * where it is already going (the "wrapping"), converts it to encoder ticks, and then:
+ *   - more than RESTART_TICKS away  -> turn toward it at a FIXED power (TURRET_POWER = 0.3)
+ *   - within STOP_TICKS             -> power 0 (BRAKE holds it), and stays stopped until it is RESTART_TICKS off again
+ * The motor runs RUN_WITHOUT_ENCODER (the encoder is only read), so the hub runs no control loop of its own.
+ *
+ * BOUNDARIES (TurretConstants, the same numbers BioBuzzTeleOp (Red) uses), checked every loop, in this order of trust:
+ *   1. the target is never outside MIN_DEG .. MAX_DEG (-265 .. +115 deg = -294 .. +128 ticks)
+ *   2. within EDGE_SLOW_TICKS of a hard stop, power TOWARD that stop shrinks, down to EDGE_MIN_POWER at the stop
+ *   3. at or past a hard stop (-300 / +133 ticks) power toward it is ZERO; only moving back inward is allowed
+ *
+ * BEFORE PRESSING INIT
+ *   1. Robot at START: center (28.9, 133.5), FACING THE AUDIENCE (heading 270).
+ *   2. Turret pointing straight out the robot FRONT: INIT makes that turret position 0 ticks.
+ *   3. Robot still while the Pinpoint calibrates.
+ *
+ * gamepad1
+ *   left stick / right stick X - drive (robot-centric) / turn      right bumper - slow
+ *   A - auto aim on / off (off = go to 0 ticks and stay there)
+ *   B - reset the pose to START (put the robot back on the start spot first)
+ */
+@TeleOp(name = "Turret Fix - Odo Aim (Red)", group = "Turret Fix")
+public class TurretFixOdoAim extends LinearOpMode {
+
+    /** Start spot: center of the robot, facing the audience. */
+    public static final Pose START = new Pose(28.9, 133.5, Math.toRadians(270));
+    /** Inside of the red HIVE: its center (red HIVE line X = 59.25, between the two cells on the pivot line Y = 72). */
+    public static final double TARGET_X = 59.25;
+    public static final double TARGET_Y = 72.0;
+
+    // ======================= TURRET =======================
+    /**
+     * false = FIXED power below (no PID). true = TurretFixPidf with the coefficients tuned in "Turret Fix - PIDF Tuner"
+     * (paste its line into TurretFixPidf first). The same boundaries apply either way.
+     */
+    public static final boolean USE_PIDF = false;
+    /** The one and only turret power in FIXED mode: no PID. */
+    public static final double TURRET_POWER = 0.3;
+    /** Stop (power 0, BRAKE) within this many ticks of the target (400 ticks = one turret turn: 3 ticks = 2.7 deg). */
+    public static final int STOP_TICKS = 3;
+    /** Once stopped, only start moving again when the target is more than this far away (no buzzing). */
+    public static final int RESTART_TICKS = 6;
+    /** Within this many ticks of a hard stop, power toward it is scaled down (30 ticks = 27 deg). */
+    public static final double EDGE_SLOW_TICKS = 30;
+    /** Smallest power toward a stop while still inside it (enough to creep, not to slam). 0 once AT the stop. */
+    public static final double EDGE_MIN_POWER = 0.08;
+
+    // Drive feel - same as BioBuzzTeleOp
+    private static final double SLOW_SCALE = 0.4;
+    private static final double TURN_POWER = 3.0, TURN_MAX = 0.9, TURN_DEADBAND = 0.05;
+    private static final double DRIVE_EXPO = 0.4, DRIVE_DEADBAND = 0.05;
+
+    private DcMotorEx turret;
+    private double targetDeg = 0;   // last chosen turret angle (continuous degrees)
+    private int targetTicks = 0;
+    private boolean moving = false; // false = stopped at the target (waiting for it to be RESTART_TICKS off)
+    private boolean edgeSlowed = false, edgeBlocked = false;
+    private double lastPower = 0;
+    private final TurretFixPidf pid = new TurretFixPidf(); // only used when USE_PIDF
+
+    /** Fixed power toward the target: +/-TURRET_POWER or 0. No PID - the size of the error does not change it. */
+    private double fixedPower(int errorTicks) {
+        int away = Math.abs(errorTicks);
+        if (moving && away <= STOP_TICKS) moving = false;      // arrived: stop
+        else if (!moving && away > RESTART_TICKS) moving = true; // target moved away: go again
+        return moving ? Math.signum(errorTicks) * TURRET_POWER : 0;
+    }
+
+    /**
+     * Safety on top of everything: power TOWARD a hard stop shrinks inside EDGE_SLOW_TICKS of it and is zero at or
+     * past it. Power AWAY from a stop (back inward) is never limited.
+     */
+    private double respectBoundaries(double power, int nowTicks) {
+        double minStop = TurretConstants.HARD_MIN_DEG / 360.0 * TurretConstants.TICKS_PER_TURRET_REV; // -300
+        double maxStop = TurretConstants.HARD_MAX_DEG / 360.0 * TurretConstants.TICKS_PER_TURRET_REV; // +133.3
+        double room = power > 0 ? maxStop - nowTicks : power < 0 ? nowTicks - minStop : Double.MAX_VALUE;
+        edgeSlowed = edgeBlocked = false;
+        if (power == 0) return 0;
+        if (room <= 0) {
+            edgeBlocked = true;
+            return 0;
+        }
+        if (room < EDGE_SLOW_TICKS) {
+            edgeSlowed = true;
+            double scale = room / EDGE_SLOW_TICKS; // 1 at the edge of the slow zone -> 0 at the stop
+            double p = Math.max(EDGE_MIN_POWER, Math.abs(power) * scale);
+            return Math.signum(power) * Math.min(Math.abs(power), p);
+        }
+        return power;
+    }
+
+    @Override
+    public void runOpMode() {
+        turret = hardwareMap.get(DcMotorEx.class, TurretConstants.TURRET_MOTOR_NAME);
+        turret.setDirection(TurretConstants.TURRET_REVERSED
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER); // turret position 0 = where it is now (FRONT)
+        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);    // raw power, no hub control loop; encoder still read
+        turret.setPower(0);                                     // nothing moves during INIT
+
+        telemetry.addLine("Calibrating Pinpoint - keep the robot STILL");
+        telemetry.update();
+        Follower follower = Constants.create(hardwareMap);
+        follower.setPose(START);
+        BulkReader bulk = new BulkReader(hardwareMap); // after Constants.create (it sets AUTO caching)
+
+        while (opModeInInit()) {
+            bulk.update();
+            follower.update();
+            Pose p = follower.pose();
+            telemetry.addLine("Robot at (28.9, 133.5) facing the audience? Turret facing the FRONT?");
+            telemetry.addData("Pose", "(%.1f, %.1f) %.1f°", p.x(), p.y(), Math.toDegrees(p.heading()));
+            telemetry.addData("Turret", "%d ticks", turret.getCurrentPosition());
+            telemetry.update();
+        }
+
+        boolean autoAim = true;
+        while (opModeIsActive()) {
+            bulk.update();
+
+            double s = gamepad1.right_bumper ? SLOW_SCALE : 1.0;
+            double fwd = -gamepad1.left_stick_y, strafe = -gamepad1.left_stick_x;
+            double g = driveGain(Math.hypot(fwd, strafe));
+            follower.manual(fwd * g * s, strafe * g * s, turnCurve(-gamepad1.right_stick_x) * s);
+            follower.update();
+
+            if (gamepad1.aWasPressed()) autoAim = !autoAim;
+            if (gamepad1.bWasPressed()) follower.setPose(START);
+            Pose pose = follower.pose();
+
+            // 1. Turret angle (robot-relative, -180..180) that points at the HIVE
+            double desired = desiredDeg(pose.x(), pose.y(), pose.heading());
+            // 2. Wrapping: the equivalent angle inside the limits, closest to where the turret is already going
+            targetDeg = autoAim ? chooseWrapped(desired, targetDeg) : 0;
+            // 3. Ticks, kept inside the AIM limits (inside the hard stops), then fixed power toward it
+            targetTicks = (int) Math.max(degToTicks(TurretConstants.MIN_DEG),
+                    Math.min(degToTicks(TurretConstants.MAX_DEG), Math.round(targetDeg / 360.0 * TurretConstants.TICKS_PER_TURRET_REV)));
+            int now = turret.getCurrentPosition();
+            double power = USE_PIDF
+                    ? pid.update(targetTicks, now, turret.getVelocity())           // boundaries applied inside
+                    : respectBoundaries(fixedPower(targetTicks - now), now);
+            turret.setPower(power);
+            lastPower = power;
+
+            telemetry.addData("Auto aim (A)", autoAim ? "ON - pointing at the red HIVE" : "OFF - going to 0");
+            telemetry.addData("Turret control", USE_PIDF ? "PIDF  " + pid.terms()
+                    : String.format(java.util.Locale.US, "FIXED %.2f power (no PID)", TURRET_POWER));
+            telemetry.addData("Pose (B = reset)", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+            telemetry.addData("HIVE", "(%.1f, %.1f), %.1f in away, %+.1f° from robot front", TARGET_X, TARGET_Y,
+                    Math.hypot(TARGET_X - pose.x(), TARGET_Y - pose.y()), desired);
+            telemetry.addData("Turret target", "%+.1f°  = %+d ticks", targetDeg, targetTicks);
+            telemetry.addData("Turret now", "%+d ticks (%+.1f°)  off by %+d ticks  power %.2f%s", now,
+                    TurretConstants.ticksToDeg(now), targetTicks - now, lastPower,
+                    !moving ? "  (there)" : edgeSlowed ? "  (SLOWED near a stop)" : edgeBlocked ? "  (BLOCKED at a stop)" : "");
+            telemetry.addData("Limits", "aim %+.0f .. %+.0f°, hard stops %+d .. %+d ticks",
+                    TurretConstants.MIN_DEG, TurretConstants.MAX_DEG,
+                    degToTicks(TurretConstants.HARD_MIN_DEG), degToTicks(TurretConstants.HARD_MAX_DEG));
+            telemetry.update();
+        }
+        turret.setPower(0);
+    }
+
+    /** Robot-relative turret angle (-180..180, + = counter-clockwise) from the turret's spot on the field to the HIVE. */
+    private static double desiredDeg(double x, double y, double h) {
+        double tx = x + TurretConstants.TURRET_FORWARD_IN * Math.cos(h) - TurretConstants.TURRET_LEFT_IN * Math.sin(h);
+        double ty = y + TurretConstants.TURRET_FORWARD_IN * Math.sin(h) + TurretConstants.TURRET_LEFT_IN * Math.cos(h);
+        double fieldDeg = Math.toDegrees(Math.atan2(TARGET_Y - ty, TARGET_X - tx));
+        return TurretConstants.wrap180(fieldDeg - Math.toDegrees(h));
+    }
+
+    /**
+     * Of desired + k*360, the one inside MIN_DEG..MAX_DEG closest to the previous target (so it never spins the long
+     * way round, and never flips between two equal choices). If none fits, the nearer limit.
+     */
+    private static double chooseWrapped(double desired, double previous) {
+        double best = Double.NaN;
+        for (int k = -2; k <= 2; k++) {
+            double c = desired + 360.0 * k;
+            if (c < TurretConstants.MIN_DEG || c > TurretConstants.MAX_DEG) continue;
+            if (Double.isNaN(best) || Math.abs(c - previous) < Math.abs(best - previous)) best = c;
+        }
+        if (!Double.isNaN(best)) return best;
+        return Math.abs(previous - TurretConstants.MIN_DEG) < Math.abs(previous - TurretConstants.MAX_DEG)
+                ? TurretConstants.MIN_DEG : TurretConstants.MAX_DEG;
+    }
+
+    static long degToTicks(double deg) {
+        return Math.round(deg / 360.0 * TurretConstants.TICKS_PER_TURRET_REV);
+    }
+
+    private static double turnCurve(double stick) {
+        double a = Math.abs(stick);
+        if (a < TURN_DEADBAND) return 0;
+        double t = Math.min(1.0, (a - TURN_DEADBAND) / (1.0 - TURN_DEADBAND));
+        return Math.signum(stick) * TURN_MAX * Math.pow(t, TURN_POWER);
+    }
+
+    private static double driveGain(double stickMag) {
+        double m = Math.min(1.0, stickMag);
+        if (m < DRIVE_DEADBAND) return 0;
+        double t = (m - DRIVE_DEADBAND) / (1.0 - DRIVE_DEADBAND);
+        return (DRIVE_EXPO * t * t * t + (1.0 - DRIVE_EXPO) * t) / m;
+    }
+}

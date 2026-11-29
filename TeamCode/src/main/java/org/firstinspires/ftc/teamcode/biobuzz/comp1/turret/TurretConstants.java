@@ -31,21 +31,25 @@ public final class TurretConstants {
 
     /** Soft limits in continuous degrees (fill these in from TurretEncoderTest; keep a few degrees of margin). */
     /**
-     * Turret limits the team measured as RAW TICKS in "Turret Encoder Test": right -150 ticks = -135 deg,
-     * left +250 ticks = +225 deg. Raw ticks are exactly what the code reads (angle = ticks / 400 * 360, and left 180 deg
-     * reads 200 ticks), so these are used as-is.
+     * Turret limits the team measured as RAW TICKS in "Turret Fix - Manual + Limits" (0 = turret pointing out the
+     * robot FRONT at INIT; + = counter-clockwise / robot LEFT, - = clockwise / robot RIGHT):
+     *   left (counter-clockwise) stop  +133.3 ticks = +120 deg
+     *   right (clockwise) stop         -300 ticks   = -270 deg
+     * (angle = ticks / 400 * 360). Was -150 / +250 ticks before.
      */
-    public static final double PHYSICAL_MIN_DEG = -135.0; // -150 ticks (right stop)
-    public static final double PHYSICAL_MAX_DEG = 225.0;  // +250 ticks (left stop)
+    public static final double PHYSICAL_MIN_TICKS = -300.0;      // right / clockwise stop
+    public static final double PHYSICAL_MAX_TICKS = 400.0 / 3.0; // left / counter-clockwise stop: 133.3 ticks
+    public static final double PHYSICAL_MIN_DEG = PHYSICAL_MIN_TICKS / TICKS_PER_TURRET_REV * 360.0; // -270
+    public static final double PHYSICAL_MAX_DEG = PHYSICAL_MAX_TICKS / TICKS_PER_TURRET_REV * 360.0; // +120
     /** Extra margin kept inside those limits (0 = use them exactly). Raise this if it ever touches a stop. */
     public static final double STOP_MARGIN_DEG = 0.0;
     /**
      * Code HARD limits: power is cut here and scaled down within LIMIT_SLOWDOWN_DEG before them, so it can't coast
-     * into the stops.  With no margin: -135 deg = -150 ticks, +225 deg = +250 ticks.
+     * into the stops.  With no margin: -270 deg = -300 ticks, +120 deg = +133.3 ticks.
      */
-    public static final double HARD_MIN_DEG = PHYSICAL_MIN_DEG + STOP_MARGIN_DEG; // -135 (-150 ticks)
-    public static final double HARD_MAX_DEG = PHYSICAL_MAX_DEG - STOP_MARGIN_DEG; // +225 (+250 ticks)
-    /** Furthest the auto aim will ASK for (5 deg inside the code hard limits): -130 .. +220. */
+    public static final double HARD_MIN_DEG = PHYSICAL_MIN_DEG + STOP_MARGIN_DEG; // -270 (-300 ticks)
+    public static final double HARD_MAX_DEG = PHYSICAL_MAX_DEG - STOP_MARGIN_DEG; // +120 (+133.3 ticks)
+    /** Furthest the auto aim will ASK for (5 deg inside the code hard limits): -265 .. +115. */
     public static final double MIN_DEG = HARD_MIN_DEG + 5.0;
     public static final double MAX_DEG = HARD_MAX_DEG - 5.0;
     /** Within this many degrees of a hard limit, power toward that limit is scaled down to 0 at the limit. */
