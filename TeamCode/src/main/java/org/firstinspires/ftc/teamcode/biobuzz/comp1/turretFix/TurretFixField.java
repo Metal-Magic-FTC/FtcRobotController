@@ -2,7 +2,8 @@ package org.firstinspires.ftc.teamcode.biobuzz.comp1.turretFix;
 
 /**
  * Field + camera numbers for the turretFix OpModes. The ONLY thing taken from the old vision code is where the camera
- * sits on the robot. The AprilTag positions are the team's own MEASUREMENTS (tables below, NaN = not measured yet).
+ * sits on the robot. The AprilTag positions are computed from the competition manual (see the tables below) and can
+ * be replaced row by row with tape measurements (NaN = not known).
  *
  * FIELD FRAME (Pedro, inches): origin = red wall / audience wall corner (on the tiles), +X away from the red wall,
  * +Y away from the audience, Z = height above the tiles. Heading 0 = facing +X, counter-clockwise positive.
@@ -19,22 +20,37 @@ public final class TurretFixField {
 
     private static final double N = Double.NaN;
 
-    // ======================= MEASURED TAG CENTERS {id, x, y, z} =======================
-    /** HIVE resting with the RED WALL cell UP. */
+    // ======================= TAG CENTERS {id, x, y, z} =======================
+    /*
+     * COMPUTED FROM THE COMPETITION MANUAL, Section 9 (TU06/TU11) - cross-check against the real field:
+     *   pivot height 43.95 (9.6.1, Fig 9-8); HIVE center-to-center 25.5 (Fig 9-10) -> red HIVE line X = 72 - 12.75
+     *   = 59.25; pivot axis on the field center line Y = 72; HIVE 42.91 long, cells 12.04 deep (Fig 9-9);
+     *   rests at 30 deg (Fig 9-10).
+     *   Tag line along the arm: front of cell -> reference holes 9.938, holes -> cluster centerline 2.75 (Fig 9-15),
+     *   so 42.91/2 - (9.938 - 2.75) = 14.27 in from the pivot.
+     *   Cell floor below the pivot, b: up-cell opening bottom 53.5 / top 65.6 above the tiles at 30 deg (Fig 9-10),
+     *   opening 14 tall (Fig 9-11): 43.95 + 21.455 sin30 - b cos30 = 53.5 -> b = 1.36; same with (14 - b) = 65.6 -> b = 1.39.
+     *   Used b = 1.374.
+     *   Tags +/-2.75 and +/-6.5 from the cluster center (Fig 9-15). Sticker faces the tiles with its red edge toward
+     *   the field center (9.9), which puts them left -> right seen from the audience: 33 32 31 30 and 34 35 36 37.
+     *   tilt t (+30 = RED WALL cell up):  y = 72 + s*14.27*cos t + 1.374*sin t,  z = 43.95 + s*14.27*sin t - 1.374*cos t
+     *   (s = +1 for 30-33, -1 for 34-37). Replace any row with a tape measurement if the real field differs.
+     */
+    /** HIVE resting with the RED WALL cell UP (tilt +30). */
     public static final double[][] TAGS_RED_WALL_UP = {
-            {30, N, N, N}, {31, N, N, N}, {32, N, N, N}, {33, N, N, N},
-            {34, N, N, N}, {35, N, N, N}, {36, N, N, N}, {37, N, N, N},
+            {30, 65.75, 85.04, 49.89}, {31, 62.00, 85.04, 49.89}, {32, 56.50, 85.04, 49.89}, {33, 52.75, 85.04, 49.89},
+            {34, 52.75, 60.33, 35.63}, {35, 56.50, 60.33, 35.63}, {36, 62.00, 60.33, 35.63}, {37, 65.75, 60.33, 35.63},
     };
-    /** HIVE resting with the AUDIENCE cell UP. */
+    /** HIVE resting with the AUDIENCE cell UP (tilt -30). */
     public static final double[][] TAGS_AUDIENCE_UP = {
-            {30, N, N, N}, {31, N, N, N}, {32, N, N, N}, {33, N, N, N},
-            {34, N, N, N}, {35, N, N, N}, {36, N, N, N}, {37, N, N, N},
+            {30, 65.75, 83.67, 35.63}, {31, 62.00, 83.67, 35.63}, {32, 56.50, 83.67, 35.63}, {33, 52.75, 83.67, 35.63},
+            {34, 52.75, 58.96, 49.89}, {35, 56.50, 58.96, 49.89}, {36, 62.00, 58.96, 49.89}, {37, 65.75, 58.96, 49.89},
     };
 
     // ======================= TURRET AIM POINTS =======================
     /**
-     * Where the turret aims for each cell (field x, y). NaN = use the middle of that cell's measured tags (both
-     * tables averaged). Set these if you would rather aim somewhere else in the cell.
+     * Aim point per cell (field x, y) for code that asks TurretFixField. NaN = use the middle of that cell's tags.
+     * (TurretFixOdoAim does NOT use these: it has its own estimated targets.)
      */
     public static final double RED_WALL_AIM_X = N, RED_WALL_AIM_Y = N;
     public static final double AUDIENCE_AIM_X = N, AUDIENCE_AIM_Y = N;
