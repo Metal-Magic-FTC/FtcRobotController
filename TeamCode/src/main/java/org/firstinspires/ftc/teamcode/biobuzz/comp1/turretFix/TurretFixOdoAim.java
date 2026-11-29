@@ -2,18 +2,28 @@ package org.firstinspires.ftc.teamcode.biobuzz.comp1.turretFix;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
+
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * TURRET FIX - RED, PINPOINT ODOMETRY ONLY (no Limelight): drive around, the turret always points at the inside of
+ * TURRET FIX - RED, PINPOINT ODOMETRY + LIMELIGHT FIXES: drive around, the turret always points at the inside of
  * a red HIVE cell, picked by which half of the field the robot is in:
  *   robot Y > 72 (far / red wall half)  -> RED WALL cell (tags 30-33)
  *   robot Y < 72 (audience half)        -> AUDIENCE cell (tags 34-37)
@@ -133,6 +143,86 @@ public class TurretFixOdoAim extends LinearOpMode {
         return power;
     }
 
+    // ======================= LIMELIGHT POSE FIXES (only on clear images) =======================
+    private static final int MIN_TAGS = 3;               // clear image = 3+ red HIVE tags ...
+    private static final double MAX_RANGE_IN = 90;       // ... none farther than this
+    private static final long MAX_STALENESS_MS = 100;    // ... and a fresh frame
+    private static final double MAX_FIT_IN = 1.5;        // tags must line up within this (bad read otherwise)
+    private static final double MAX_JUMP_IN = 24;        // farther than this from odometry = bad read
+    private static final double WINDOW_SEC = 0.5;        // good frames are averaged over this window ...
+    private static final int MIN_FRAMES = 3;             // ... and need this many that AGREE:
+    private static final double AGREE_IN = 3.0, AGREE_DEG = 3.0;
+
+    private Limelight3A limelight;
+    private final com.qualcomm.robotcore.util.ElapsedTime visionClock = new com.qualcomm.robotcore.util.ElapsedTime();
+    private final ArrayDeque<double[]> goodFrames = new ArrayDeque<>(); // {t, x, y, h, weight}
+    private int visionUpdates = 0;
+    private String visionStatus = "waiting";
+
+    /** Reads the Limelight; on a run of clear, agreeing frames, sets the robot pose to their weighted average. */
+    private void visionUpdate(Follower follower) {
+        double now = visionClock.seconds();
+        while (!goodFrames.isEmpty() && now - goodFrames.peekFirst()[0] > WINDOW_SEC) goodFrames.removeFirst();
+        LLResult r = limelight.getLatestResult();
+        if (r == null || !r.isValid() || r.getStaleness() > MAX_STALENESS_MS) { visionStatus = "no fresh frame  (" + visionUpdates + " updates)"; return; }
+
+        List<Integer> ids = new ArrayList<>();
+        List<double[]> rob = new ArrayList<>(); // {forward, left, height, range}
+        for (LLResultTypes.FiducialResult f : r.getFiducialResults()) {
+            int id = f.getFiducialId();
+            if (TurretFixField.cellSign(id) == 0 || f.getTargetPoseCameraSpace() == null) continue;
+            Position p = f.getTargetPoseCameraSpace().getPosition().toUnit(DistanceUnit.INCH);
+            double range = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+            if (p.z <= 0 || range > MAX_RANGE_IN) continue;
+            double[] c = TurretFixField.cameraToRobot(p.x, p.y, p.z);
+            ids.add(id);
+            rob.add(new double[]{c[0], c[1], c[2], range});
+        }
+        if (ids.size() < MIN_TAGS) { visionStatus = ids.size() + " tags (need " + MIN_TAGS + ")  (" + visionUpdates + " updates)"; return; }
+
+        int[] idArr = new int[ids.size()];
+        double[] heights = new double[ids.size()];
+        for (int i = 0; i < idArr.length; i++) { idArr[i] = ids.get(i); heights[i] = rob.get(i)[2]; }
+        double[][] table = TurretFixField.pickTable(idArr, heights);
+        if (table == null) { visionStatus = "no tag table"; return; }
+        List<double[]> fl = new ArrayList<>(), xy = new ArrayList<>();
+        List<Double> w = new ArrayList<>();
+        for (int i = 0; i < idArr.length; i++) {
+            double[] t = TurretFixField.tag(table, idArr[i]);
+            if (t == null) continue;
+            fl.add(new double[]{rob.get(i)[0], rob.get(i)[1]});
+            xy.add(new double[]{t[0], t[1]});
+            w.add(1.0 / (rob.get(i)[3] * rob.get(i)[3]));
+        }
+        double[] wa = new double[w.size()];
+        for (int i = 0; i < wa.length; i++) wa[i] = w.get(i);
+        double[] v = TurretFixField.solvePose(fl.toArray(new double[0][]), xy.toArray(new double[0][]), wa);
+        if (v == null || v[3] > MAX_FIT_IN) { visionStatus = "rejected: tags don't line up  (" + visionUpdates + " updates)"; return; }
+        Pose odo = follower.pose();
+        if (Math.hypot(v[0] - odo.x(), v[1] - odo.y()) > MAX_JUMP_IN) { visionStatus = "rejected: too far from odometry  (" + visionUpdates + " updates)"; return; }
+
+        goodFrames.addLast(new double[]{now, v[0], v[1], v[2], 1.0 / (v[3] * v[3] + 0.25)});
+        if (goodFrames.size() < MIN_FRAMES) { visionStatus = "good frames " + goodFrames.size() + "/" + MIN_FRAMES + "  (" + visionUpdates + " updates)"; return; }
+
+        // weighted average (heading via sin/cos), then require every frame to agree with it
+        double sw = 0, sx = 0, sy = 0, ss = 0, sc = 0;
+        for (double[] g : goodFrames) { sw += g[4]; sx += g[4] * g[1]; sy += g[4] * g[2]; ss += g[4] * Math.sin(g[3]); sc += g[4] * Math.cos(g[3]); }
+        double mx = sx / sw, my = sy / sw, mh = Math.atan2(ss, sc);
+        for (double[] g : goodFrames) {
+            double dh = Math.toDegrees(Math.abs(Math.atan2(Math.sin(g[3] - mh), Math.cos(g[3] - mh))));
+            if (Math.hypot(g[1] - mx, g[2] - my) > AGREE_IN || dh > AGREE_DEG) {
+                visionStatus = "frames disagree (moving?)  (" + visionUpdates + " updates)";
+                goodFrames.removeFirst(); // drop the oldest and keep collecting
+                return;
+            }
+        }
+        follower.setPose(new Pose(mx, my, mh));
+        goodFrames.clear();
+        visionUpdates++;
+        visionStatus = String.format(java.util.Locale.US, "UPDATED to (%.1f, %.1f) %.1f°  (%d updates)", mx, my,
+                Math.toDegrees(mh), visionUpdates);
+    }
+
     @Override
     public void runOpMode() {
         turret = hardwareMap.get(DcMotorEx.class, TurretConstants.TURRET_MOTOR_NAME);
@@ -148,6 +238,10 @@ public class TurretFixOdoAim extends LinearOpMode {
         Follower follower = Constants.create(hardwareMap);
         follower.setPose(START);
         BulkReader bulk = new BulkReader(hardwareMap); // after Constants.create (it sets AUTO caching)
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        limelight.setPollRateHz(100);
+        limelight.pipelineSwitch(TurretFixField.APRILTAG_PIPELINE);
+        limelight.start();
 
         while (opModeInInit()) {
             bulk.update();
@@ -171,6 +265,7 @@ public class TurretFixOdoAim extends LinearOpMode {
 
             if (gamepad1.aWasPressed()) autoAim = !autoAim;
             if (gamepad1.bWasPressed()) follower.setPose(START);
+            visionUpdate(follower);
             Pose pose = follower.pose();
 
             // 1. Turret angle (robot-relative, -180..180) that points at the HIVE
@@ -195,6 +290,7 @@ public class TurretFixOdoAim extends LinearOpMode {
             telemetry.addData("Turret control", USE_PIDF ? "PIDF  " + pid.terms()
                     : String.format(java.util.Locale.US, "FIXED %.2f power (no PID)", TURRET_POWER));
             telemetry.addData("Pose (B = reset)", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+            telemetry.addData("Limelight", visionStatus);
             telemetry.addData("Aim point", "(%.1f, %.1f), %.1f in away, %+.1f° from robot front", targetX, targetY,
                     Math.hypot(targetX - pose.x(), targetY - pose.y()), desired);
             telemetry.addData("Turret target", "%+.1f°  = %+d ticks", targetDeg, targetTicks);
@@ -207,6 +303,7 @@ public class TurretFixOdoAim extends LinearOpMode {
             telemetry.update();
         }
         turret.setPower(0);
+        limelight.stop();
     }
 
     /** Robot-relative turret angle (-180..180, + = counter-clockwise) from the turret's spot to the chosen cell. */
