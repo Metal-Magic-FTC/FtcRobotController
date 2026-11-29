@@ -52,7 +52,7 @@ public class TurretFixOdoAim extends LinearOpMode {
      * false = FIXED power below (no PID). true = TurretFixPidf with the coefficients tuned in "Turret Fix - PIDF Tuner"
      * (paste its line into TurretFixPidf first). The same boundaries apply either way.
      */
-    public static final boolean USE_PIDF = false;
+    public static final boolean USE_PIDF = true;
     /** The one and only turret power in FIXED mode: no PID. */
     public static final double TURRET_POWER = 0.3;
     /** Stop (power 0, BRAKE) within this many ticks of the target (400 ticks = one turret turn: 3 ticks = 2.7 deg). */

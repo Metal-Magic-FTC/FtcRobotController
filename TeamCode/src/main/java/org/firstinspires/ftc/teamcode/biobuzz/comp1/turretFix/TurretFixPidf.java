@@ -24,11 +24,11 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 public class TurretFixPidf {
 
     // ======================= COEFFICIENTS (paste the tuner's line here) =======================
-    public static double KP = 0.010;
+    public static double KP = 0.01715;
     public static double KI = 0.0;
-    public static double KD = 0.0005;
-    public static double KF = 0.0;
-    public static double KS = 0.05;
+    public static double KD = 0.00099;
+    public static double KF = 0.00111;
+    public static double KS = 0.08272;
     public static double MAX_POWER = 0.5;
     public static double TOLERANCE_TICKS = 2;
     // ======================= less often changed =======================
