@@ -14,7 +14,12 @@ import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
 
 /**
  * TURRET FIX - RED, PINPOINT ODOMETRY ONLY (no Limelight): drive around, the turret always points at the inside of
- * the red HIVE.
+ * a red HIVE cell, picked by which half of the field the robot is in (TurretFixField):
+ *   robot Y > 72 (far / red wall half)  -> RED WALL cell (tags 30-33)
+ *   robot Y < 72 (audience half)        -> AUDIENCE cell (tags 34-37)
+ * Aim point of each cell = the middle of that cell's MEASURED tags (or the aim point typed into TurretFixField).
+ * Until a cell's tags are measured there is nothing to aim at: the turret holds 0 and telemetry says so.
+ * It only switches after crossing the Y = 72 line by SIDE_HYSTERESIS_IN, so it doesn't flip back and forth on it.
  *
  * NO PID at all (not in this code, not in the motor hub) and no TurretController: every loop it works out the turret
  * angle that points at the HIVE, picks the equivalent angle (+/- 360) that fits inside the limits and is closest to
@@ -43,9 +48,21 @@ public class TurretFixOdoAim extends LinearOpMode {
 
     /** Start spot: center of the robot, facing the audience. */
     public static final Pose START = new Pose(28.9, 133.5, Math.toRadians(270));
-    /** Inside of the red HIVE: its center (red HIVE line X = 59.25, between the two cells on the pivot line Y = 72). */
-    public static final double TARGET_X = 59.25;
-    public static final double TARGET_Y = 72.0;
+    /** Robot must be this far past Y = 72 before the target cell switches sides. */
+    public static final double SIDE_HYSTERESIS_IN = 3.0;
+    /** true = aiming at the RED WALL cell, false = the AUDIENCE cell. Starts from START's side. */
+    private boolean redWallSide = START.y() > TurretFixField.HALF_LINE_Y;
+    /** Aim point of the chosen cell (TurretFixField: from the MEASURED tags). NaN = not measured -> no aiming. */
+    private double targetX = Double.NaN, targetY = Double.NaN;
+
+    /** Pick the cell for the robot's field Y (with hysteresis) and set targetX / targetY. */
+    private void updateSide(double robotY) {
+        if (robotY > TurretFixField.HALF_LINE_Y + SIDE_HYSTERESIS_IN) redWallSide = true;
+        else if (robotY < TurretFixField.HALF_LINE_Y - SIDE_HYSTERESIS_IN) redWallSide = false;
+        double[] aim = TurretFixField.aimPoint(redWallSide ? 1 : -1);
+        targetX = aim == null ? Double.NaN : aim[0];
+        targetY = aim == null ? Double.NaN : aim[1];
+    }
 
     // ======================= TURRET =======================
     /**
@@ -149,9 +166,11 @@ public class TurretFixOdoAim extends LinearOpMode {
             Pose pose = follower.pose();
 
             // 1. Turret angle (robot-relative, -180..180) that points at the HIVE
+            updateSide(pose.y());
             double desired = desiredDeg(pose.x(), pose.y(), pose.heading());
             // 2. Wrapping: the equivalent angle inside the limits, closest to where the turret is already going
-            targetDeg = autoAim ? chooseWrapped(desired, targetDeg) : 0;
+            boolean haveAim = !Double.isNaN(targetX) && !Double.isNaN(targetY); // cell measured?
+            targetDeg = autoAim && haveAim ? chooseWrapped(desired, targetDeg) : 0;
             // 3. Ticks, kept inside the AIM limits (inside the hard stops), then fixed power toward it
             targetTicks = (int) Math.max(degToTicks(TurretConstants.MIN_DEG),
                     Math.min(degToTicks(TurretConstants.MAX_DEG), Math.round(targetDeg / 360.0 * TurretConstants.TICKS_PER_TURRET_REV)));
@@ -163,11 +182,18 @@ public class TurretFixOdoAim extends LinearOpMode {
             lastPower = power;
 
             telemetry.addData("Auto aim (A)", autoAim ? "ON - pointing at the red HIVE" : "OFF - going to 0");
+            telemetry.addData("Target cell", "%s (tags %s) - robot is on the %s side of Y = 72",
+                    redWallSide ? "RED WALL" : "AUDIENCE", redWallSide ? "30-33" : "34-37",
+                    redWallSide ? "red wall / far" : "audience");
             telemetry.addData("Turret control", USE_PIDF ? "PIDF  " + pid.terms()
                     : String.format(java.util.Locale.US, "FIXED %.2f power (no PID)", TURRET_POWER));
             telemetry.addData("Pose (B = reset)", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
-            telemetry.addData("HIVE", "(%.1f, %.1f), %.1f in away, %+.1f° from robot front", TARGET_X, TARGET_Y,
-                    Math.hypot(TARGET_X - pose.x(), TARGET_Y - pose.y()), desired);
+            if (haveAim) {
+                telemetry.addData("Aim point", "(%.1f, %.1f), %.1f in away, %+.1f° from robot front", targetX, targetY,
+                        Math.hypot(targetX - pose.x(), targetY - pose.y()), desired);
+            } else {
+                telemetry.addData("Aim point", "NOT MEASURED - fill in this cell's tags in TurretFixField. Holding 0.");
+            }
             telemetry.addData("Turret target", "%+.1f°  = %+d ticks", targetDeg, targetTicks);
             telemetry.addData("Turret now", "%+d ticks (%+.1f°)  off by %+d ticks  power %.2f%s", now,
                     TurretConstants.ticksToDeg(now), targetTicks - now, lastPower,
@@ -180,11 +206,11 @@ public class TurretFixOdoAim extends LinearOpMode {
         turret.setPower(0);
     }
 
-    /** Robot-relative turret angle (-180..180, + = counter-clockwise) from the turret's spot on the field to the HIVE. */
-    private static double desiredDeg(double x, double y, double h) {
+    /** Robot-relative turret angle (-180..180, + = counter-clockwise) from the turret's spot to the chosen cell. */
+    private double desiredDeg(double x, double y, double h) {
         double tx = x + TurretConstants.TURRET_FORWARD_IN * Math.cos(h) - TurretConstants.TURRET_LEFT_IN * Math.sin(h);
         double ty = y + TurretConstants.TURRET_FORWARD_IN * Math.sin(h) + TurretConstants.TURRET_LEFT_IN * Math.cos(h);
-        double fieldDeg = Math.toDegrees(Math.atan2(TARGET_Y - ty, TARGET_X - tx));
+        double fieldDeg = Math.toDegrees(Math.atan2(targetY - ty, targetX - tx));
         return TurretConstants.wrap180(fieldDeg - Math.toDegrees(h));
     }
 
