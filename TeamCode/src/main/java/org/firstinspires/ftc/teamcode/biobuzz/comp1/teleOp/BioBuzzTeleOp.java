@@ -29,6 +29,9 @@ import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
 import java.util.ArrayDeque;
 import java.util.List;
 
+
+// two shot bursts with 0.75 sec gap in between
+
 /**
  * RED TeleOp: drive anywhere, the Limelight finds the robot on the field from the AprilTags under the HIVE cells
  * (accounting for which way each HIVE is tipped), Pedro keeps tracking it with the Pinpoint, and the turret aims at
@@ -136,6 +139,18 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private boolean fullTransfer = true; // starts at 0.8; gamepad1 dpad up toggles to 0.6
     private double lowestWhileShootingTps = Double.NaN;
     private boolean wasShooting = false;
+    private static final int BURST_COUNT = 2;
+    private static final int BALLS_PER_BURST = 2;
+    private static final double BURST_FEED_SEC = 1.20;
+    private static final double BURST_GAP_SEC = 0.75;
+    private static final double PASS_MIN_GAP_SEC = 0.15;
+    private int burstIndex = BURST_COUNT;
+    private boolean bursting = false;
+    private double burstStartSec = 0;
+    private int ballsPassed = 0;
+    private boolean armedForPass = false;
+    private boolean wasBoosting = false;
+    private double lastPassSec = -1.0;
     private static final double TRANSFER_DOWN_POWER = 0.5;  // down / away from the launcher (the rest of the time)
     // Launcher control: launcher/advanced/Flywheel (kS + kV + kP, voltage compensation, full-power boost after each
     // ball). The speeds below stay in ticks/s (same numbers as before) and are converted to RPM for Flywheel.
@@ -331,14 +346,48 @@ public class BioBuzzTeleOp extends LinearOpMode {
         Flywheel.KP = KP_OPTIONS[kpIndex];
         double feedPower = fullTransfer ? TRANSFER_FEED_FULL : TRANSFER_FEED_SLOW;
         double wheel = launcher.getTicksPerSec();
-        if (shooting && !wasShooting) lowestWhileShootingTps = Double.NaN; // new burst
+        double now = clock.seconds();
+        boolean boost = launcher.isBoosting();
+        if (!boost) armedForPass = true;
+        boolean ballThrough = armedForPass && boost && !wasBoosting && now - lastPassSec >= PASS_MIN_GAP_SEC;
+        wasBoosting = boost;
+
+        if (shooting && !wasShooting) {
+            lowestWhileShootingTps = Double.NaN;
+            burstIndex = 0;
+            bursting = true;
+            ballsPassed = 0;
+            burstStartSec = now;
+        }
         wasShooting = shooting;
         if (shooting) {
             lowestWhileShootingTps = Double.isNaN(lowestWhileShootingTps) ? wheel : Math.min(lowestWhileShootingTps, wheel);
-            transfer.setPower(feedPower);
         } else {
-            transfer.setPower(TRANSFER_DOWN_POWER);
+            burstIndex = BURST_COUNT;
+            bursting = false;
         }
+        boolean feeding = false;
+        if (shooting && burstIndex < BURST_COUNT) {
+            double phase = now - burstStartSec;
+            if (bursting) {
+                if (ballThrough && ballsPassed < BALLS_PER_BURST) {
+                    ballsPassed++;
+                    lastPassSec = now;
+                }
+                feeding = ballsPassed < BALLS_PER_BURST && phase < BURST_FEED_SEC;
+                if (!feeding) {
+                    bursting = false;
+                    burstIndex++;
+                    burstStartSec = now;
+                }
+            } else if (phase >= BURST_GAP_SEC) {
+                bursting = true;
+                ballsPassed = 0;
+                burstStartSec = now;
+                feeding = true;
+            }
+        }
+        transfer.setPower(feeding ? feedPower : shooting ? 0 : TRANSFER_DOWN_POWER);
 
         // Launcher: speed from the turret-to-cell distance, the whole match
         if (localized) {
@@ -375,7 +424,11 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.addData("Flower ramp (LB)", gamepad1.left_bumper ? "DOWN" : "up");
         telemetry.addData("Intake (RT / Y)", intakeOn ? (intakeDirection > 0 ? "IN" : "OUT") : "off");
         boolean shootingNow = gamepad1.left_trigger > TRIGGER_DOWN;
-        telemetry.addData("Transfer (LT = shoot)", shootingNow ? "FEEDING UP" : "down");
+        telemetry.addData("Transfer (LT = shoot)", !shootingNow ? "down"
+                : burstIndex >= BURST_COUNT ? "done (release LT)"
+                : bursting ? String.format("BURST %d/%d  %d/%d balls through", burstIndex + 1, BURST_COUNT,
+                        ballsPassed, BALLS_PER_BURST)
+                : String.format("gap  (burst %d: %d balls)", burstIndex, ballsPassed));
         telemetry.addData("Transfer speed (gp1 dpad up)", fullTransfer ? "FULL" : "slow");
         telemetry.addData("Lowest wheel speed while shooting", Double.isNaN(lowestWhileShootingTps) ? "-"
                 : String.format("%.0f ticks/s (%.0f%% of target)", lowestWhileShootingTps,
