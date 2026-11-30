@@ -246,6 +246,20 @@ public class TurretController {
         setPowerLimited(pdPower(target, current, -robotOmegaDeg), current);
     }
 
+    /**
+     * Hold an encoder position (ticks), clipped to the limits. No robot-rotation feedforward (unlike driveTo): the
+     * position is relative to the ROBOT, so the turret should not counter-rotate when the robot turns.
+     *
+     * @return the turret angle it is driving to, degrees
+     */
+    public double holdTicks(double ticks) {
+        heldTarget = Double.NaN;
+        double current = angleDeg();
+        double target = Range.clip(TurretConstants.ticksToDeg(ticks), TurretConstants.MIN_DEG, TurretConstants.MAX_DEG);
+        setPowerLimited(pdPower(target, current, 0), current);
+        return target;
+    }
+
     /** Raw power -1..1 (+ = counter-clockwise). Hard limits and the slew limit still apply. */
     public void openLoop(double power) {
         setPowerLimited(power, angleDeg());
