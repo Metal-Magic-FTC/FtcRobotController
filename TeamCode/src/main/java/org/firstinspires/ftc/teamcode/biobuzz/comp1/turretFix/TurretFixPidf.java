@@ -66,9 +66,22 @@ public class TurretFixPidf {
      * @return motor power, boundaries already applied
      */
     public double update(double targetTicks, double nowTicks, double velTps) {
+        return update(targetTicks, nowTicks, velTps, Double.NaN);
+    }
+
+    /** This controller's dead zone in ticks. NaN = TOLERANCE_TICKS (the tuned value). */
+    public double tolerance = Double.NaN;
+
+    /**
+     * Same as above, but with the target's speed (ticks/s) supplied by the caller, e.g. worked out from the robot's
+     * motion. NaN = estimate it by differentiating the target (the old way).
+     */
+    public double update(double targetTicks, double nowTicks, double velTps, double feedRateTps) {
         double now = clock.seconds();
         double dt = Double.isNaN(lastTime) ? 0 : Math.min(now - lastTime, 0.1);
-        if (!Double.isNaN(lastTarget) && dt > 1e-4) {
+        if (!Double.isNaN(feedRateTps)) {
+            targetRate += 0.5 * (feedRateTps - targetRate); // light smoothing of the odometry velocity
+        } else if (!Double.isNaN(lastTarget) && dt > 1e-4) {
             double rate = (targetTicks - lastTarget) / dt;
             if (Math.abs(rate) > MAX_TRACK_RATE_TPS) rate = 0;     // a step, not a moving target
             targetRate += 0.3 * (rate - targetRate);
@@ -87,7 +100,7 @@ public class TurretFixPidf {
         i = useI ? KI * integral : 0;
         d = useD ? -KD * (velTps - targetRate) : 0;
         f = useF ? KF * targetRate : 0;
-        boolean outside = Math.abs(error) > TOLERANCE_TICKS;
+        boolean outside = Math.abs(error) > (Double.isNaN(tolerance) ? TOLERANCE_TICKS : tolerance);
         s = useS && outside ? Math.signum(error) * KS : 0;
 
         double power;
