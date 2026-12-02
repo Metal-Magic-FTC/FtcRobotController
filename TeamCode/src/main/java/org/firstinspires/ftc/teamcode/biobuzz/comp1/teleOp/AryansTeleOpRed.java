@@ -20,6 +20,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AryanAxonTurret;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.ShootOnMove;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.HiveTilt;
@@ -49,7 +50,10 @@ import java.util.List;
  *
  * LAUNCHER: the 72 mm wheel ("launchMotor") runs the WHOLE match at a speed picked from the turret-to-cell distance
  * (FlywheelSpeedTable). Before the robot is localized it runs the measured wall-shot speed.
- * TRANSFER: shoot button = feeds UP. Otherwise spins backward (down) while the intake is on, and is off when it is off.
+ * TRANSFER: shoot button = feeds UP. Otherwise it ALWAYS spins backward (down, away from the launcher).
+ * SHOOT ON THE MOVE (ShootOnMove, on at start, gamepad2 BACK toggles): the ball keeps the robot's velocity, so the
+ * turret aims at a virtual goal shifted against the robot's motion (by velocity x time of flight) and the launcher
+ * speed comes from the distance to that virtual goal. Standing still it is exactly the normal aim.
  *
  * gamepad1:
  *   left stick      - drive (robot-centric), right stick X - turn, right bumper - slow mode
@@ -75,6 +79,7 @@ import java.util.List;
  *   RIGHT STICK CLICK - RE-ZERO THE TURRET: "it points at the FRONT right now" = 0, then holds there. Besides INIT,
  *                     the only thing that ever zeroes it. Point it at the front first (left stick), let go, then click.
  *   DPAD LEFT       - FORCE the pose from the Limelight, if it sees a tag (stop the robot first)
+ *   BACK            - shoot on the move on / off (on at start)
  */
 @TeleOp(name = "Aryan's TeleOp Red", group = "BioBuzz")
 public class AryansTeleOpRed extends LinearOpMode {
@@ -113,6 +118,9 @@ public class AryansTeleOpRed extends LinearOpMode {
     private static final double TURRET_POSITION_LB = 0;
     private static final double TURRET_POSITION_RB = 90;
     private double holdDeg = 0;
+    /** Shoot on the move: aim point / launcher distance corrected for the robot's velocity. */
+    private final ShootOnMove shot = ShootOnMove.create();
+    private boolean shootOnMove = true;
     /** Auto aim off / not localized: the angle it stopped at, held there (NaN = take the current angle). */
     private double stillDeg = Double.NaN;
     private double lowestBattery = Double.POSITIVE_INFINITY;
@@ -146,7 +154,7 @@ public class AryansTeleOpRed extends LinearOpMode {
     private boolean fullTransfer = true; // starts at 0.8; gamepad1 dpad up toggles to 0.6
     private double lowestWhileShootingTps = Double.NaN;
     private boolean wasShooting = false;
-    private static final double TRANSFER_DOWN_POWER = 0.5;  // backward / away from the launcher, while the intake is on
+    private static final double TRANSFER_DOWN_POWER = 0.5;  // backward / away from the launcher, whenever not shooting
     // Launcher control: launcher/advanced/Flywheel (kS + kV + kP, voltage compensation, full-power boost after each
     // ball). The speeds below stay in ticks/s (same numbers as before) and are converted to RPM for Flywheel.
     private static final double TRIGGER_DOWN = 0.5;
@@ -274,6 +282,11 @@ public class AryansTeleOpRed extends LinearOpMode {
             if (gamepad2.aWasPressed()) autoAim = !autoAim;
             if (gamepad2.xWasPressed()) visionCorrection = !visionCorrection;
             if (gamepad2.bWasPressed()) relocalize();
+            if (gamepad2.backWasPressed()) shootOnMove = !shootOnMove;
+            if (localized) {
+                goal.update(pose.y());
+                shot.update(pose, follower.velocity(), goal.x(), goal.y(), shootOnMove); // virtual goal
+            }
             if (gamepad2.dpadLeftWasPressed()) {
                 forcePending = true;
                 forceStart = clock.seconds();
@@ -316,8 +329,7 @@ public class AryansTeleOpRed extends LinearOpMode {
             } else if (turretHome) {
                 targetDeg = turret.holdDeg(holdDeg);
             } else if (autoAim && localized) {
-                goal.update(pose.y());
-                targetDeg = turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y());
+                targetDeg = turret.aimAt(pose.x(), pose.y(), pose.heading(), shot.aimX(), shot.aimY());
                 stillDeg = Double.NaN;
             } else {
                 // Auto aim off, or not localized yet: hold where it is (a CR servo at power 0 does not hold)
@@ -368,7 +380,7 @@ public class AryansTeleOpRed extends LinearOpMode {
         if (gamepad1.yWasPressed()) intakeDirection = -intakeDirection;
         intake.setPower(intakeOn ? intakeDirection * INTAKE_POWER : 0);
 
-        // Transfer: up while shooting; otherwise backward while the intake is on, else off
+        // Transfer: up while shooting; otherwise always backward
         boolean shooting = gamepad1.left_trigger > TRIGGER_DOWN;
         if (gamepad1.dpadUpWasPressed()) fullTransfer = !fullTransfer;
         if (gamepad1.dpadDownWasPressed()) kpIndex = (kpIndex + 1) % KP_OPTIONS.length;
@@ -381,16 +393,12 @@ public class AryansTeleOpRed extends LinearOpMode {
             lowestWhileShootingTps = Double.isNaN(lowestWhileShootingTps) ? wheel : Math.min(lowestWhileShootingTps, wheel);
             transfer.setPower(feedPower);
         } else {
-            transfer.setPower(intakeOn ? TRANSFER_DOWN_POWER : 0);
+            transfer.setPower(TRANSFER_DOWN_POWER); // always backward unless shooting
         }
 
         // Launcher: speed from the turret-to-cell distance, the whole match
         if (localized) {
-            goal.update(pose.y()); // keep the cell choice current even with auto aim off
-            double h = pose.heading();
-            double tx = pose.x() + TurretConstants.TURRET_FORWARD_IN * Math.cos(h) - TurretConstants.TURRET_LEFT_IN * Math.sin(h);
-            double ty = pose.y() + TurretConstants.TURRET_FORWARD_IN * Math.sin(h) + TurretConstants.TURRET_LEFT_IN * Math.cos(h);
-            shotDistanceIn = Math.hypot(goal.x() - tx, goal.y() - ty);
+            shotDistanceIn = shot.distanceIn(); // turret to the (virtual, if moving) goal
         } else {
             shotDistanceIn = Double.NaN;
         }
@@ -419,7 +427,9 @@ public class AryansTeleOpRed extends LinearOpMode {
         telemetry.addData("Flower ramp (LB)", gamepad1.left_bumper ? "DOWN" : "up");
         telemetry.addData("Intake (RT / Y)", intakeOn ? (intakeDirection > 0 ? "IN" : "OUT") : "off");
         boolean shootingNow = gamepad1.left_trigger > TRIGGER_DOWN;
-        telemetry.addData("Transfer (LT = shoot)", shootingNow ? "FEEDING UP" : intakeOn ? "backward (intake on)" : "off");
+        telemetry.addData("Transfer (LT = shoot)", shootingNow ? "FEEDING UP" : "backward");
+        telemetry.addData("Shoot on move (gp2 BACK)", "%s  speed %.0f in/s  lead %.1f in  flight %.2f s",
+                shootOnMove ? "ON" : "OFF", shot.speedInS(), shot.leadIn(), shot.flightSec());
         telemetry.addData("Transfer speed (gp1 dpad up)", fullTransfer ? "FULL" : "slow");
         telemetry.addData("Lowest wheel speed while shooting", Double.isNaN(lowestWhileShootingTps) ? "-"
                 : String.format("%.0f ticks/s (%.0f%% of target)", lowestWhileShootingTps,
