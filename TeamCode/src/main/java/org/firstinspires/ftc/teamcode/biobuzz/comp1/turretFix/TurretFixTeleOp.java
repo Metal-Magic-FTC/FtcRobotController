@@ -64,7 +64,7 @@ public class TurretFixTeleOp extends LinearOpMode {
     private static final double INTAKE_POWER = 1.0;
     private static final double TRANSFER_FEED_SLOW = -0.6, TRANSFER_FEED_FULL = -0.8;
     private static final double TRANSFER_DOWN_POWER = 0.5;
-    private static final double RAMP_UP = 0.730, RAMP_DOWN = 0.140;
+    private static final double RAMP_UP = 1.0, RAMP_DOWN = 0.380;
     private static final double TRIGGER_DOWN = 0.5;
     private static final double FIXED_B_TPS = 1555, FIXED_A_TPS = 1605, FIXED_X_TPS = 1505;
     private static final double TRIM_STEP = 0.02;

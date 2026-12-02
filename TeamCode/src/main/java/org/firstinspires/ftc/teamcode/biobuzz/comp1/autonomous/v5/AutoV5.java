@@ -31,8 +31,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  *   1. Ramp down, wait for the red HIVE to tip (Limelight sees a red tag)
  *   2. Shoot the 4 preloads
  *   3. Path 1 -> lined up in front of the far wall FLOWER, then straight INTO the FLOWER (slower)
- *   4. Intake from the FLOWER
- *   5. Shoot those 4
+ *   4+5. Intake from the FLOWER while SHOOTING (the transfer feeds the launcher the whole time, it does not wait
+ *        for all 4 balls)
  *   6. Path 2 -> red wall FLOWER
  *   7. Intake from that FLOWER
  *   8. Path 3 -> shooting spot
@@ -60,6 +60,8 @@ public class AutoV5 extends LinearOpMode {
     private static final double SHOOT_SEC = 2.0;
     /** Parked at a FLOWER pulling balls out. */
     private static final double FLOWER_INTAKE_SEC = 1.5;
+    /** First FLOWER: intake + feed the launcher together for FLOWER_INTAKE_SEC + this (to clear the last ball). */
+    private static final double FLOWER_FEED_EXTRA_SEC = 1.0;
     /** Extra time sitting in the corner after path 4 to finish grabbing balls. */
     private static final double CORNER_INTAKE_SEC = 0.5;
     /** Speed for the straight drive into the far wall FLOWER, fraction of top speed (1.0 = full). */
@@ -75,8 +77,8 @@ public class AutoV5 extends LinearOpMode {
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
-    private static final double RAMP_DOWN = 0.140;
-    private static final double RAMP_UP = 0.730;   // same as the TeleOp
+    private static final double RAMP_DOWN = 0.380;
+    private static final double RAMP_UP = 1.0;   // same as the TeleOp
     /** Ready to feed when the launcher is within this of its target and the turret within TURRET_READY_DEG. */
     private static final double AT_SPEED_FRACTION = 0.03;
     private static final double TURRET_READY_DEG = 1.0; // was 3 - wait for a tight aim before feeding
@@ -153,10 +155,10 @@ public class AutoV5 extends LinearOpMode {
         // stops moving (it's touching the FLOWER) and hold THAT spot - otherwise the follower keeps ramming forward
         // the whole time it intakes and shoots (the "pow pow pow"), which also drags the battery and launcher down.
         runPathUntilStalled(intoFlower, "3. Into the FLOWER (slow)", INTO_FLOWER_SPEED);
-        holdFor(FLOWER_INTAKE_SEC, "4. Intaking from FLOWER");           // 4.
-        shoot("5. Shooting FLOWER balls");                               // 5.
+        intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4+5. Intaking + shooting at FLOWER");
 
-        runPath(path2, "6. Path 2 -> red wall FLOWER");                  // 6.
+        // Ends 1 in further into the FLOWER; if it is already up against it, stop pushing there (no 6 s timeout)
+        runPathUntilStalled(path2, "6. Path 2 -> red wall FLOWER", 1.0); // 6.
         holdFor(FLOWER_INTAKE_SEC, "7. Intaking from FLOWER");           // 7.
         runPath(path3, "8. Path 3 -> shooting spot");                    // 8.
         shoot("9. Shooting");                                            // 9.
@@ -272,6 +274,27 @@ public class AutoV5 extends LinearOpMode {
             Constants.foresightConfig.maxPathSpeed.set(ForesightConfig.Constraint.NONE);
         }
         follower.hold(follower.pose()); // hold where it stopped - no pushing
+    }
+
+    /**
+     * Intake AND shoot at the same time: wait (briefly) for the launcher / turret like shoot(), then feed the launcher
+     * for `seconds` while the intake keeps pulling balls in - balls go straight through, no waiting for all 4.
+     */
+    private void intakeWhileShooting(double seconds, String status) {
+        ElapsedTime timer = new ElapsedTime();
+        step = status + " (getting ready)";
+        while (opModeIsActive() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
+            updateRobot();
+            telemetry.update();
+        }
+        feeding = true;
+        step = status;
+        timer.reset();
+        while (opModeIsActive() && timer.seconds() < seconds) {
+            updateRobot();
+            telemetry.update();
+        }
+        feeding = false;
     }
 
     /** Holds the end of the last path (the follower keeps holding) while everything keeps running. */
