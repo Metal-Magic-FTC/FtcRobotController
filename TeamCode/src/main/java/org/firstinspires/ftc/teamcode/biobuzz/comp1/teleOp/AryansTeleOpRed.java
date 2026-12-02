@@ -161,8 +161,8 @@ public class AryansTeleOpRed extends LinearOpMode {
 
     private DcMotor intake, transfer;
     /** Flower ramp servo ("flowerServo"): UP all match, DOWN only while LEFT BUMPER is held. Measured positions. */
-    private static final double RAMP_UP = 0.730;
-    private static final double RAMP_DOWN = 0.140;
+    private static final double RAMP_UP = 1.0;
+    private static final double RAMP_DOWN = 0.380;
     private Servo flowerServo;
     private final Flywheel launcher = new Flywheel();
     private boolean launcherReady = false;

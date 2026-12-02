@@ -84,8 +84,8 @@ public class ShotDistanceTuner extends LinearOpMode {
     private static final double TRANSFER_DOWN_POWER = 0.5;
     /** Transfer power during a speed dip, as a fraction of TRANSFER_FEED_POWER. */
     private static final double TRANSFER_SLOW_FRACTION = 0.4;
-    private static final double RAMP_UP = 0.730;
-    private static final double RAMP_DOWN = 0.140;
+    private static final double RAMP_UP = 1.0;
+    private static final double RAMP_DOWN = 0.380;
     private static final double TRIGGER_DOWN = 0.5;
     private static final double SLOW_SCALE = 0.4;
 
