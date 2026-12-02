@@ -36,8 +36,8 @@ import com.qualcomm.robotcore.util.Range;
 public class AxonTurret {
 
     // ======================= HARDWARE =======================
-    public static final String SERVO_NAME = "turretServo";
-    public static final String ENCODER_NAME = "turretEncoder";
+    public static final String SERVO_NAME = "TurretServo";
+    public static final String ENCODER_NAME = "TurretEncoder";
     /** Flip until positive power (stick left during capture) turns the turret counter-clockwise from above. */
     public static final boolean SERVO_REVERSED = false;
     /** Flip until the turret turning counter-clockwise (seen from above) makes the angle go UP. */

@@ -9,7 +9,7 @@ import com.qualcomm.robotcore.hardware.CRServoImplEx;
  * Read-only: shows the Axon MAX MK2's position from its analog feedback wire. The servo is kept limp (PWM off),
  * so turn it by hand.
  *
- * Config: servo port "turretServo", feedback wire on an analog port as an "Analog Input" named "turretEncoder".
+ * Config: servo port "TurretServo", feedback wire on an analog port as an "Analog Input" named "TurretEncoder".
  * gamepad1 A - zero the continuous angle here.
  */
 @TeleOp(name = "Axon Position Readout", group = "BioBuzz Tests")

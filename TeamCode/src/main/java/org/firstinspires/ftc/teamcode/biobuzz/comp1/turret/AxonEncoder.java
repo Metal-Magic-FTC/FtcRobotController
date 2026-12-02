@@ -21,8 +21,11 @@ public class AxonEncoder {
 
     /** Turret turns per servo-shaft turn (3.2x overdrive, then 2.75:1 down at the ring). */
     public static final double TURRET_REVS_PER_SERVO_REV = 3.2 / 2.75;
-    /** Voltage with the turret pointing straight out the robot front. Re-measure if the servo is ever re-splined. */
-    public static final double FRONT_VOLTS = 2.731;
+    /**
+     * Voltage with the turret pointing straight out the robot front. Re-measure if the servo is ever re-splined.
+     * Not final: TurretFixTeleOp's gamepad2 BACK sets it to the current voltage (until the app restarts).
+     */
+    public static double FRONT_VOLTS = 2.731;
     /** One full servo turn spans this many volts. */
     public static final double FULL_TURN_VOLTS = 3.3;
     /** true because turret RIGHT (clockwise) made the voltage go UP, and we want + = counter-clockwise (left). */

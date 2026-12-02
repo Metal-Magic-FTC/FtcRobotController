@@ -39,12 +39,17 @@ public class AxonTurretController {
      */
     public static final boolean SERVO_REVERSED = true; // right trigger turned it LEFT with false
     // Not final: AxonTurretAimOdo tunes these live on gamepad2. Copy the good numbers back here.
-    public static double KP = 0.015;      // power per degree of error
-    public static double KD = 0.0002;     // power per deg/s of turret speed (damping - raise if it overshoots)
+    public static double KP = 0.00245;    // power per degree of error (tuned 12/1, Aryan Axon Turret Tuner)
+    public static double KD = 0.00012;    // power per deg/s of turret speed (damping - raise if it overshoots)
     /** Measured (START test): 224 deg/s @ 0.2, 444 deg/s @ 0.4 -> ~1100 deg/s per unit power -> KV = 0.00096. */
     public static double KV = 0.00096;
     /** Extra friction push. Fades in over KS_RAMP_DEG past the tolerance. Mostly replaced by SERVO_DEADBAND. */
-    public static double KS = 0.0;
+    public static double KS = 0.07028; // tuned 12/1 (KS finder)
+    /**
+     * AryanAxonTurret only: the power the Axon needs before it moves at all (its CR deadband), each way. Every command
+     * is pushed past it, so small errors still move the turret. Measured 12/1: +0.078. Re-measure: tuner START.
+     */
+    public static double KS_LEFT = 0.078, KS_RIGHT = 0.078;
     /**
      * The Axon in CR mode ignores powers smaller than this (its neutral deadband). Every non-zero command is shifted
      * up past it, so small corrections (slow tracking while the robot turns) actually move the turret instead of
@@ -54,10 +59,10 @@ public class AxonTurretController {
     public static final double KS_RAMP_DEG = 4.0;
     /** Inside this error the turret stops correcting (only the robot-rotation feedforward + damping stay on). */
     public static double TOLERANCE_DEG = 0.5;
-    public static final double MAX_POWER = 0.7;
+    public static double MAX_POWER = 0.7;   // not final: AryanAxonTurretTuner tunes it
     public static final double MANUAL_POWER = 0.3;
     /** Max change in power per second (keeps big swings from jerking the robot). */
-    public static final double SLEW_PER_SEC = 4.0;
+    public static double SLEW_PER_SEC = 5.324; // not final: AryanAxonTurretTuner tunes it
 
     private final CRServo servo;
     private final AxonEncoder encoder;
@@ -138,6 +143,18 @@ public class AxonTurretController {
 
     /** Hold a robot-relative turret angle (0 = front, + = left), still cancelling robot rotation. */
     public void driveTo(double target) {
+        driveTo(target, true);
+    }
+
+    /**
+     * Hold a robot-relative angle WITHOUT the robot-rotation feedforward: for holding a spot on the robot (e.g. front),
+     * where the turret should turn WITH the robot, not against it.
+     */
+    public void holdAt(double target) {
+        driveTo(target, false);
+    }
+
+    private void driveTo(double target, boolean cancelRobotTurn) {
         target = Range.clip(target, MIN_DEG, MAX_DEG);
         double error = target - angle;
         // Robot turning CCW at w -> turret must turn CW at w (relative to the robot) to stay on target.
@@ -147,7 +164,7 @@ public class AxonTurretController {
             errorRate += 0.3 * ((error - lastError) / loopDt - errorRate);
         }
         lastError = error;
-        double feedforward = -KV * robotOmega;
+        double feedforward = cancelRobotTurn ? -KV * robotOmega : 0;
         double damping = KD * errorRate;
         double power;
         double outside = Math.abs(error) - TOLERANCE_DEG;
@@ -156,7 +173,7 @@ public class AxonTurretController {
             double ks = KS * Math.min(1.0, outside / KS_RAMP_DEG);
             power = Math.signum(error) * (KP * outside + ks) + damping + feedforward;
         } else {
-            power = Math.abs(robotOmega) < 2.0 ? 0 : feedforward;
+            power = Math.abs(feedforward) < 2.0 * KV ? 0 : feedforward;
         }
         setPower(Range.clip(power, -MAX_POWER, MAX_POWER));
     }

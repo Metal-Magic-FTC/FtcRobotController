@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.util.Range;
  *
  * SETUP
  *   - Axon flashed with the Servo Mode firmware (Axon Programmer), range set as wide as it goes.
- *   - Robot config: "turretServo" = Servo (NOT Continuous Rotation Servo), "turretEncoder" = Analog Input (4th wire).
+ *   - Robot config: "TurretServo" = Servo (NOT Continuous Rotation Servo), "TurretEncoder" = Analog Input (4th wire).
  *
  * HOW TO USE
  *   1. INIT. Nothing moves. The first command starts from where the encoder says the servo already is, so it
@@ -34,8 +34,8 @@ import com.qualcomm.robotcore.util.Range;
 @TeleOp(name = "Turret Servo Mode Test (Axon encoder)", group = "BioBuzz Tests")
 public class TurretServoModeTest extends OpMode {
 
-    private static final String SERVO_NAME = "turretServo";
-    private static final String ENCODER_NAME = "turretEncoder";
+    private static final String SERVO_NAME = "TurretServo";
+    private static final String ENCODER_NAME = "TurretEncoder";
 
     private static final double ENCODER_MAX_VOLTS = 3.3;
     /** Stick creep speed, servo position units per second (0.15 = full travel in about 7 s). */

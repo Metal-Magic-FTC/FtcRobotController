@@ -10,8 +10,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  * Test for the turret's Axon MAX in CONTINUOUS ROTATION mode.
  *
  * ROBOT CONFIG
- *   - "turretServo"   : Continuous Rotation Servo (the Axon's 3-wire plug, on a servo port)
- *   - "turretEncoder" : Analog Input (OPTIONAL - the Axon's 4th wire, on an analog port). Skipped if not configured.
+ *   - "TurretServo"   : Continuous Rotation Servo (the Axon's 3-wire plug, on a servo port)
+ *   - "TurretEncoder" : Analog Input (OPTIONAL - the Axon's 4th wire, on an analog port). Skipped if not configured.
  *
  * SAFETY: nothing here stops the turret at a limit. It only moves while you hold the stick or a button, and power
  * starts capped at 20%. Watch the cables.
@@ -26,8 +26,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 @TeleOp(name = "Turret Servo Test (Axon CR)", group = "BioBuzz Tests")
 public class TurretServoTest extends OpMode {
 
-    private static final String SERVO_NAME = "turretServo";
-    private static final String ENCODER_NAME = "turretEncoder";
+    private static final String SERVO_NAME = "TurretServo";
+    private static final String ENCODER_NAME = "TurretEncoder";
 
     /** Servo turns per turret turn: 2.75:1 turret ring / 3.2x overdrive. Only used for the turret angle readout. */
     private static final double SERVO_REVS_PER_TURRET_REV = 2.75 * 3.2;

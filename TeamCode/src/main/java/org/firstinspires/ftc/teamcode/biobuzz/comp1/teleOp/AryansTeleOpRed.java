@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.advanced.Flywheel;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
-import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AryanTurret;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AryanAxonTurret;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.HiveTilt;
@@ -42,8 +42,10 @@ import java.util.List;
  *   3. From then on the Pinpoint tracks the robot and every tag sighting nudges X/Y (and slowly heading) back
  *      toward vision, so drift is cancelled whenever the HIVE is in view.
  *
- * TURRET ENCODER: never reset by this OpMode, not even at INIT. Check that TURRET ENCODER reads about 0 with the turret
- * facing FRONT; if not, face it front and click the gamepad2 RIGHT STICK. Nothing on gamepad1 controls the turret.
+ * TURRET: Axon MAX in CR mode ("TurretServo" = Continuous Rotation Servo) + its 4th wire ("TurretEncoder" = Analog
+ * Input). Absolute encoder: ZEROED AT INIT - the turret must face the robot FRONT when INIT is pressed. The stops
+ * (180 deg each way) come from the measured voltages in AryanAxonTurret, so they stay right whatever front was taken
+ * as. Re-zero any time: face it front, click the gamepad2 RIGHT STICK. Nothing on gamepad1 controls the turret.
  *
  * LAUNCHER: the 72 mm wheel ("launchMotor") runs the WHOLE match at a speed picked from the turret-to-cell distance
  * (FlywheelSpeedTable). Before the robot is localized it runs the measured wall-shot speed.
@@ -67,11 +69,11 @@ import java.util.List;
  *   TURRET FAILSAFE:
  *   left stick X    - MANUAL OVERRIDE while held: turns the turret (left = counter-clockwise), beats auto aim.
  *                     Limits still apply.
- *   LEFT BUMPER     - turret to encoder position 0 (straight out the FRONT) and hold. A = back to auto aim.
- *   RIGHT BUMPER    - turret to encoder position 100 (90 deg to the LEFT) and hold. A = back to auto aim.
+ *   LEFT BUMPER     - turret to 0 deg (straight out the FRONT) and hold. A = back to auto aim.
+ *   RIGHT BUMPER    - turret to 90 deg (to the LEFT) and hold. A = back to auto aim.
  *   Y               - same as LEFT BUMPER
- *   RIGHT STICK CLICK - RESET THE TURRET ENCODER: "it points at the FRONT right now" = 0, then holds there. The only
- *                     thing that ever resets it. Point it at the front first (left stick), let go, then click.
+ *   RIGHT STICK CLICK - RE-ZERO THE TURRET: "it points at the FRONT right now" = 0, then holds there. Besides INIT,
+ *                     the only thing that ever zeroes it. Point it at the front first (left stick), let go, then click.
  *   DPAD LEFT       - FORCE the pose from the Limelight, if it sees a tag (stop the robot first)
  */
 @TeleOp(name = "Aryan's TeleOp Red", group = "BioBuzz")
@@ -105,12 +107,14 @@ public class AryansTeleOpRed extends LinearOpMode {
     // ======================= TURRET FAILSAFE (gamepad2) =======================
     /** gamepad2 left stick X beyond this = manual turret override. */
     private static final double TURRET_OVERRIDE_DEADBAND = 0.15;
-    /** gamepad2 LB / RB / Y / reset: hold at holdTicks until A turns auto aim back on. */
+    /** gamepad2 LB / RB / Y / re-zero: hold at holdDeg until A turns auto aim back on. */
     private boolean turretHome = false;
-    /** Encoder position (ticks) being held while turretHome is true: gamepad2 LB = 0, RB = 100. */
-    private static final int TURRET_POSITION_LB = 0;
-    private static final int TURRET_POSITION_RB = 100;
-    private int holdTicks = 0;
+    /** Angle (deg, + = left) held while turretHome is true: gamepad2 LB = 0, RB = 90. */
+    private static final double TURRET_POSITION_LB = 0;
+    private static final double TURRET_POSITION_RB = 90;
+    private double holdDeg = 0;
+    /** Auto aim off / not localized: the angle it stopped at, held there (NaN = take the current angle). */
+    private double stillDeg = Double.NaN;
     private double lowestBattery = Double.POSITIVE_INFINITY;
 
     // ======================= TURN FEEL =======================
@@ -170,7 +174,7 @@ public class AryansTeleOpRed extends LinearOpMode {
 
     private Follower follower;
     private Limelight3A limelight;
-    private AryanTurret turret;
+    private AryanAxonTurret turret;
     private final RedHiveGoal goal = new RedHiveGoal(0);
     private final ElapsedTime clock = new ElapsedTime();
 
@@ -224,7 +228,7 @@ public class AryansTeleOpRed extends LinearOpMode {
     private double lastVisionError = Double.NaN;
     @Override
     public void runOpMode() {
-        turret = new AryanTurret(hardwareMap); // does NOT reset the encoder
+        turret = new AryanAxonTurret(hardwareMap); // ZEROES the turret here: it must face the FRONT at INIT
         initMechanisms();
 
         telemetry.addLine("Calibrating Pinpoint - keep the robot STILL");
@@ -243,9 +247,10 @@ public class AryansTeleOpRed extends LinearOpMode {
             bulk.update();
             Pose pose = updatePose();
             updateVision(pose);
-            telemetry.addLine("INIT does NOT zero the turret. Facing FRONT must read about 0 ticks;");
-            telemetry.addLine("if not, after START: face it front, then click gamepad2 RIGHT STICK.");
-            telemetry.addData("Turret motor on", turret.connection());
+            turret.update();
+            telemetry.addLine("Turret was ZEROED at INIT: it must have been facing FRONT (else re-INIT,");
+            telemetry.addLine("or after START face it front and click gamepad2 RIGHT STICK).");
+            telemetry.addData("TURRET ZERO", turret.zeroStatus());
             addTelemetry(follower.pose(), Double.NaN, true);
             telemetry.update();
         }
@@ -253,7 +258,7 @@ public class AryansTeleOpRed extends LinearOpMode {
         boolean autoAim = true;
         while (opModeIsActive()) {
             bulk.update(); // FIRST: one fresh read of every hub's encoders / velocities this loop
-            turret.checkEncoder();
+            turret.update(); // Axon encoder (analog, from this loop's bulk read)
             lowestBattery = Math.min(lowestBattery, launcher.batteryVoltage());
 
             double scale = gamepad1.right_bumper ? SLOW_MODE_SCALE : 1.0;
@@ -281,41 +286,45 @@ public class AryansTeleOpRed extends LinearOpMode {
             if (lbPressed || yPressed) {
                 autoAim = false;
                 turretHome = true;
-                holdTicks = TURRET_POSITION_LB;
+                holdDeg = TURRET_POSITION_LB;
             }
             if (gamepad2.rightBumperWasPressed()) {
                 autoAim = false;
                 turretHome = true;
-                holdTicks = TURRET_POSITION_RB;
+                holdDeg = TURRET_POSITION_RB;
             }
             if (gamepad2.rightStickButtonWasPressed()) { // "it's pointing at the FRONT now": the ONLY encoder reset
-                turret.requestReset();
+                turret.requestZero();
                 autoAim = false;
                 turretHome = true;               // then hold here (= the new 0) until A
-                holdTicks = 0;
+                holdDeg = 0;
             }
             if (autoAim) turretHome = false;
             double gp2Stick = -gamepad2.left_stick_x; // stick left = counter-clockwise (+)
             boolean override = Math.abs(gp2Stick) > TURRET_OVERRIDE_DEADBAND;
 
             double targetDeg = Double.NaN;
-            if (turret.serviceReset()) {
-                // Reset in progress: power is 0. Fresh reading next loop.
+            if (turret.serviceZero()) {
+                // Re-zero in progress: power is 0.
                 targetDeg = Double.NaN;
+                stillDeg = Double.NaN;
             } else if (override) {
                 // Manual override beats everything (auto aim, homing) while the stick is held. Limits still apply.
                 turret.manual(gp2Stick);
                 turretHome = false;
+                stillDeg = Double.NaN;
             } else if (turretHome) {
-                targetDeg = turret.holdTicks(holdTicks);
-            } else if (!autoAim) {
-                turret.stop(); // BRAKE holds it
-            } else if (localized) {
+                targetDeg = turret.holdDeg(holdDeg);
+            } else if (autoAim && localized) {
                 goal.update(pose.y());
                 targetDeg = turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y());
+                stillDeg = Double.NaN;
             } else {
-                turret.stop(); // do not know where the goal is yet
+                // Auto aim off, or not localized yet: hold where it is (a CR servo at power 0 does not hold)
+                if (Double.isNaN(stillDeg)) stillDeg = turret.angleDeg();
+                targetDeg = turret.holdDeg(stillDeg);
             }
+            if (turretHome) stillDeg = Double.NaN;
 
             updateMechanisms(pose);
 
@@ -684,14 +693,13 @@ public class AryansTeleOpRed extends LinearOpMode {
 
     // ======================= TELEMETRY =======================
     private void addTelemetry(Pose pose, double targetDeg, boolean autoAim) {
-        // VERY TOP: raw turret motor encoder
-        telemetry.addData("TURRET ENCODER", "%d ticks  (%.1f°)   limits %d .. %d ticks", turret.ticks(), turret.angleDeg(),
-                Math.round(TurretConstants.HARD_MIN_DEG / 360.0 * TurretConstants.TICKS_PER_TURRET_REV),
-                Math.round(TurretConstants.HARD_MAX_DEG / 360.0 * TurretConstants.TICKS_PER_TURRET_REV));
+        // VERY TOP: turret angle from the Axon encoder
+        telemetry.addData("TURRET", "%+.1f°  (%.3f V)   stops %+.1f° .. %+.1f°", turret.angleDeg(), turret.volts(),
+                turret.minDeg(), turret.maxDeg());
         telemetry.addData("ODO POSE", "x %.1f  y %.1f  heading %.1f°", pose.x(), pose.y(),
                 Math.toDegrees(pose.heading()));
         telemetry.addLine("gp1: LT shoot | RT intake | Y intake dir | B/A/X = 1555/1605/1505 | LB ramp | RB slow | dpad up feed speed | dpad down kP");
-        telemetry.addLine("gp2: A auto aim | LB 0 | RB 100 | R-stick click RESET ENCODER | dpad left force LL | B re-localize | X vision | dpad U/D trim");
+        telemetry.addLine("gp2: A auto aim | LB 0° | RB 90° | R-stick click RE-ZERO | dpad left force LL | B re-localize | X vision | dpad U/D trim");
         if (launcherReady && opModeIsActive()) addMechanismTelemetry();
         telemetry.addData("Localization", localized ? "LOCALIZED" : "SEARCHING: " + lockStatus);
         telemetry.addData("Robot", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
@@ -705,15 +713,14 @@ public class AryansTeleOpRed extends LinearOpMode {
         telemetry.addLine();
         boolean override = Math.abs(gamepad2.left_stick_x) > TURRET_OVERRIDE_DEADBAND;
         telemetry.addData("Turret mode", override ? "MANUAL OVERRIDE (gp2 stick)"
-                : turretHome ? "HOLD AT " + holdTicks + " ticks (gp2 A = back to auto aim)"
-                : autoAim ? "auto aim" : "stopped");
-        telemetry.addData("Turret encoder reset (gp2 R-stick click)", turret.resetStatus());
-        telemetry.addData("Turret check", "%s | lowest battery %s", turret.encoderHealth(),
-                Double.isInfinite(lowestBattery) ? "-" : String.format("%.1f V", lowestBattery));
-        telemetry.addData("Turret PIDF", turret.pidTerms());
+                : turretHome ? String.format("HOLD AT %.0f° (gp2 A = back to auto aim)", holdDeg)
+                : autoAim ? (localized ? "auto aim" : "holding - waiting to be localized") : "holding where it is");
+        telemetry.addData("Turret zero (gp2 R-stick click)", turret.zeroStatus());
+        telemetry.addData("Turret power", "%+.2f   robot turn %.0f°/s   lowest battery %s", turret.power(),
+                turret.robotOmegaDeg(), Double.isInfinite(lowestBattery) ? "-" : String.format("%.1f V", lowestBattery));
         telemetry.addData("Aiming at", "%s cell", goal.aimingTop() ? "TOP" : "BOTTOM");
         double cur = turret.angleDeg();
-        telemetry.addData("Turret", "%.1f°  (limits %.0f .. %.0f)", cur, TurretConstants.MIN_DEG, TurretConstants.MAX_DEG);
+        telemetry.addData("Turret", "%.1f°  (stops %.0f .. %.0f)", cur, turret.minDeg(), turret.maxDeg());
         if (!Double.isNaN(targetDeg)) {
             telemetry.addData("Turret target", "%.1f°  error %+.1f°", targetDeg, targetDeg - cur);
         }
