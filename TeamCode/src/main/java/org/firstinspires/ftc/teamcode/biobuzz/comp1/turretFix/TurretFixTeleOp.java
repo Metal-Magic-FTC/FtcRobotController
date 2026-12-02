@@ -6,26 +6,27 @@ import com.pedropathing.math.Velocity;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.FlywheelSpeedTable;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.LauncherConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.advanced.Flywheel;
-import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AxonEncoder;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AxonTurretController;
 import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
 
 /**
  * BIOBUZZ TELEOP - TURRET FIX (RED): the full BioBuzzTeleOp controls (drive, intake, transfer, flower ramp, launcher,
  * gamepad2 turret failsafe) with the turretFix turret and pose:
  *   - pose = Pinpoint through Pedro's Kalman filter, Limelight X/Y blended in (TurretFixVision; heading = gyro only)
- *   - turret = odometry aim at the red HIVE cell for the robot's half (TurretFixAim), TurretFixPidf, same limits
+ *   - turret = AXON MAX in CR mode ("TurretServo") + its analog encoder ("TurretEncoder"), AxonTurretController:
+ *     odometry aim at the red HIVE cell for the robot's half (TurretFixAim), limits -180 .. +180 deg (0 = front)
  *
  * START POSE: the pose the Auto ended at (TurretFixPoseStore - the Auto must save it). If there is none, the fixed
  * start spot TurretFixOdoAim.START (28.9, 133.5) facing the audience: put the robot there before INIT.
- * TURRET ZERO: after an Auto that saved its pose the turret encoder is KEPT (the Auto zeroed it facing front), so the
- * turret may be anywhere at INIT. Without an Auto pose it is zeroed at INIT: turret must face the robot FRONT.
+ * TURRET ZERO: none needed. The Axon encoder is ABSOLUTE (AxonEncoder.FRONT_VOLTS = front), so the turret can be
+ * anywhere at INIT and never drifts. If front is off, gamepad2 BACK sets it (see below).
  *
  * gamepad1 (driver)
  *   left stick / right stick X - drive (robot-centric) / turn        RIGHT BUMPER (hold) - slow mode
@@ -42,7 +43,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
  *   X          - Limelight corrections on / off (the Pinpoint keeps tracking)
  *   B          - reset the pose to the fixed start spot (put the robot there first)
  *   Y          - turret to 0 (front) and hold; A = back to auto aim
- *   BACK       - "the turret points at the FRONT right now": makes this 0 and holds (fixes a slipped encoder)
+ *   BACK       - "the turret points at the FRONT right now": this voltage becomes front (0) until the app restarts.
+ *                Telemetry shows the voltage: put it in AxonEncoder.FRONT_VOLTS to keep it.
  *   left stick X (hold) - MANUAL turret override, beats everything; limits still apply
  *   DPAD UP / DOWN      - launcher speed trim +/- 2%
  */
@@ -55,10 +57,7 @@ public class TurretFixTeleOp extends LinearOpMode {
     private static final double DRIVE_EXPO = 0.4, DRIVE_DEADBAND = 0.05;
 
     // ======================= TURRET =======================
-    /** Turret stops correcting inside this many ticks (1 tick = 0.9 deg). Raise to 2 if it buzzes at rest. */
-    public static final double AIM_TOLERANCE_TICKS = 1.0;
-    /** Power for hand control (gamepad2 stick at full / gamepad1 dpad). */
-    public static final double MANUAL_POWER = 0.3;
+    // Gains, tolerance, limits and hand power: AxonTurretController (KP, KD, KV, TOLERANCE_DEG, MIN/MAX_DEG, MANUAL_POWER)
     private static final double OVERRIDE_DEADBAND = 0.15;
 
     // ======================= INTAKE / TRANSFER / LAUNCHER (same as BioBuzzTeleOp) =======================
@@ -80,14 +79,14 @@ public class TurretFixTeleOp extends LinearOpMode {
     private int kpIndex = 3;
 
     // ======================= STATE =======================
-    private DcMotorEx turret;
-    private final TurretFixPidf pid = new TurretFixPidf();
+    private AxonTurretController turret;
     private TurretFixVision vision;
     private TurretFixAim aim;
     private Follower follower;
     private boolean autoAim = true, turretHome = false;
-    /** Ticks to hold while auto aim is off and nobody is turning it (NaN = take the current position). */
-    private double holdTicks = Double.NaN;
+    /** Angle to hold while auto aim is off and nobody is turning it (NaN = take the current position). */
+    private double holdDeg = Double.NaN, targetDeg = Double.NaN;
+    private String frontStatus = "AxonEncoder.FRONT_VOLTS";
     private String turretMode = "AUTO AIM";
     private String startSource;
 
@@ -98,14 +97,7 @@ public class TurretFixTeleOp extends LinearOpMode {
         Pose start = autoPose != null ? autoPose : TurretFixOdoAim.START;
         startSource = autoPose != null ? "AUTO end pose" : "fixed start spot";
 
-        turret = hardwareMap.get(DcMotorEx.class, TurretConstants.TURRET_MOTOR_NAME);
-        turret.setDirection(TurretConstants.TURRET_REVERSED
-                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        if (autoPose == null) turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER); // turret must face FRONT
-        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        turret.setPower(0);
-        pid.tolerance = AIM_TOLERANCE_TICKS;
+        turret = new AxonTurretController(hardwareMap); // "TurretServo" (CR) + "TurretEncoder" (analog); power 0
 
         intake = hardwareMap.dcMotor.get("intakeMotor");
         intake.setDirection(DcMotorSimple.Direction.FORWARD);
@@ -124,22 +116,22 @@ public class TurretFixTeleOp extends LinearOpMode {
         vision.poseWasSet();
         BulkReader bulk = new BulkReader(hardwareMap); // LAST: switches the hubs to MANUAL caching
         aim = new TurretFixAim(start.y());
-        aim.syncTo(TurretConstants.ticksToDeg(turret.getCurrentPosition()));
 
         while (opModeInInit()) {
             bulk.update();
             follower.update();
             Pose p = follower.pose();
+            turret.update(p.heading()); // reads the Axon encoder
             telemetry.addData("Start pose", "%s: (%.1f, %.1f) %.1f°", startSource, start.x(), start.y(),
                     Math.toDegrees(start.heading()));
             if (autoPose == null) {
-                telemetry.addLine("No Auto pose: robot on the start spot (28.9, 133.5) facing the audience, turret FRONT.");
+                telemetry.addLine("No Auto pose: robot on the start spot (28.9, 133.5) facing the audience.");
             } else {
-                telemetry.addLine("Using the Auto's pose and turret zero: do not move the robot before START.");
+                telemetry.addLine("Using the Auto's pose: do not move the robot before START.");
             }
             telemetry.addData("Pose", "(%.1f, %.1f) %.1f°", p.x(), p.y(), Math.toDegrees(p.heading()));
-            telemetry.addData("Turret", "%d ticks (%+.1f°)", turret.getCurrentPosition(),
-                    TurretConstants.ticksToDeg(turret.getCurrentPosition()));
+            telemetry.addData("Turret (Axon, absolute)", "%+.1f°  (%.3f V, front = %.3f V)  - check: front reads ~0",
+                    turret.angleDeg(), turret.volts(), AxonEncoder.FRONT_VOLTS);
             telemetry.update();
         }
 
@@ -158,11 +150,13 @@ public class TurretFixTeleOp extends LinearOpMode {
             if (gamepad2.bWasPressed()) {
                 follower.setPose(TurretFixOdoAim.START);
                 vision.poseWasSet();
+                turret.resetHeadingTracking(); // the jump is not the robot turning
             }
             vision.update(follower);
             Pose pose = follower.pose();
             Velocity vel = follower.velocity();
-            aim.update(pose, vel); // always: keeps the cell choice and wrapping current
+            aim.update(pose, vel); // always: keeps the cell choice current
+            turret.update(pose.heading()); // reads the Axon encoder + robot turn rate (feedforward)
 
             // ---- turret ----
             updateTurret();
@@ -174,7 +168,7 @@ public class TurretFixTeleOp extends LinearOpMode {
             telemetry.update();
         }
 
-        turret.setPower(0);
+        turret.stop();
         launcher.stopMotors();
         intake.setPower(0);
         transfer.setPower(0);
@@ -186,57 +180,54 @@ public class TurretFixTeleOp extends LinearOpMode {
         if (gamepad2.aWasPressed()) {
             autoAim = !autoAim;
             turretHome = false;
-            holdTicks = Double.NaN;
+            holdDeg = Double.NaN;
         }
         if (gamepad2.yWasPressed()) {          // go to 0 (front) and hold; A resumes auto aim
             autoAim = false;
             turretHome = true;
         }
-        if (gamepad2.backWasPressed()) {       // "it's pointing at the front NOW": this becomes 0
-            turret.setPower(0);
-            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            pid.reset();
-            aim.syncTo(0);
+        if (gamepad2.backWasPressed()) {       // "it's pointing at the front NOW": this voltage = front
+            AxonEncoder.FRONT_VOLTS = turret.volts();
+            turret.stop();
             autoAim = false;
             turretHome = true;
-            turretMode = "RE-ZEROED - holding 0 (A = auto aim)";
-            return; // this loop's encoder reading is from before the reset
+            frontStatus = String.format(java.util.Locale.US,
+                    "SET BY gp2 BACK - put %.3f in AxonEncoder.FRONT_VOLTS to keep it", AxonEncoder.FRONT_VOLTS);
+            turretMode = "FRONT SET - holding 0 (A = auto aim)";
+            return; // this loop's angle was read with the old front
         }
 
-        int now = turret.getCurrentPosition();
-        double vel = turret.getVelocity();
+        double now = turret.angleDeg();
         double gp2Stick = -gamepad2.left_stick_x; // stick left = counter-clockwise (+)
         double dpad = (gamepad1.dpad_left ? 1 : 0) - (gamepad1.dpad_right ? 1 : 0);
-        double power;
+        targetDeg = Double.NaN;
 
         if (Math.abs(gp2Stick) > OVERRIDE_DEADBAND) {          // 1. manual override beats everything
-            power = pid.respectBoundaries(MANUAL_POWER * gp2Stick, now);
+            turret.manual(gp2Stick);                           //    (limits still apply)
             turretHome = false;
-            holdTicks = Double.NaN;
-            aim.syncTo(TurretConstants.ticksToDeg(now));
-            pid.reset();
+            holdDeg = Double.NaN;
             turretMode = "MANUAL OVERRIDE (gamepad2 stick)";
-        } else if (turretHome) {                               // 2. home: hold 0
-            power = pid.update(0, now, vel, 0);
+        } else if (turretHome) {                               // 2. home: hold front
+            targetDeg = 0;
+            turret.holdAt(0);
             turretMode = "HOME - holding 0 (A = auto aim)";
-        } else if (autoAim) {                                  // 3. odometry auto aim
-            power = pid.update(aim.targetTicks(), now, vel, aim.rateTps());
+        } else if (autoAim) {                                  // 3. odometry auto aim (cancels robot turning)
+            targetDeg = AxonTurretController.chooseTarget(aim.desiredDegRaw(), now);
+            turret.driveTo(targetDeg);
             turretMode = "AUTO AIM - " + (aim.redWallSide() ? "RED WALL" : "AUDIENCE") + " cell";
         } else if (dpad != 0) {                                // 4. auto aim off: gamepad1 dpad turns it
-            power = pid.respectBoundaries(MANUAL_POWER * dpad, now);
-            holdTicks = Double.NaN;
-            aim.syncTo(TurretConstants.ticksToDeg(now));
-            pid.reset();
+            turret.manual(dpad);
+            holdDeg = Double.NaN;
             turretMode = "AIM OFF - dpad turning";
         } else {                                               // 5. auto aim off: hold where it is
-            if (Double.isNaN(holdTicks)) holdTicks = TurretFixPidf.clipTarget(now);
-            power = pid.update(holdTicks, now, vel, 0);
+            if (Double.isNaN(holdDeg)) {
+                holdDeg = Math.max(AxonTurretController.MIN_DEG, Math.min(AxonTurretController.MAX_DEG, now));
+            }
+            targetDeg = holdDeg;
+            turret.holdAt(holdDeg);
             turretMode = "AIM OFF - holding (gamepad1 dpad L/R turns, gamepad2 A = auto aim)";
         }
-        if (autoAim || turretHome) holdTicks = Double.NaN;
-        if (!autoAim) aim.syncTo(TurretConstants.ticksToDeg(now)); // resume auto aim from where it is
-        turret.setPower(power);
+        if (autoAim || turretHome) holdDeg = Double.NaN;
     }
 
     // ======================= INTAKE / TRANSFER / LAUNCHER (BioBuzzTeleOp behavior) =======================
@@ -276,10 +267,14 @@ public class TurretFixTeleOp extends LinearOpMode {
 
     // ======================= TELEMETRY =======================
     private void addTelemetry(Pose pose) {
-        int now = turret.getCurrentPosition();
+        double now = turret.angleDeg();
         telemetry.addData("TURRET", "%s", turretMode);
-        telemetry.addData("Turret", "%+d ticks (%+.1f°)  target %+.2f ticks  off %+.1f  %s", now,
-                TurretConstants.ticksToDeg(now), aim.targetTicks(), aim.targetTicks() - now, pid.terms());
+        telemetry.addData("Turret", "%+.1f°  target %s  off %s  power %+.2f  robot turn %.0f°/s", now,
+                Double.isNaN(targetDeg) ? "-" : String.format(java.util.Locale.US, "%+.1f°", targetDeg),
+                Double.isNaN(targetDeg) ? "-" : String.format(java.util.Locale.US, "%+.1f°", targetDeg - now),
+                turret.power(), turret.robotOmegaDeg());
+        telemetry.addData("Axon encoder", "%.3f V   front %.3f V (%s)", turret.volts(), AxonEncoder.FRONT_VOLTS,
+                frontStatus);
         telemetry.addData("POSE (gp2 B = reset to start)", "x %.1f  y %.1f  heading %.1f°   start: %s",
                 pose.x(), pose.y(), Math.toDegrees(pose.heading()), startSource);
         Pose raw = vision.rawPinpoint();
