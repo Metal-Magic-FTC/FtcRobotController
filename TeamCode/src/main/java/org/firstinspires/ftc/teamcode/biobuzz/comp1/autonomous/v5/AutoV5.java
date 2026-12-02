@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.advanced.Flywheel;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
-import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretController;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AryanAxonTurret;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagObservation;
@@ -43,7 +43,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  *
  * BEFORE PRESSING INIT
  *   1. Robot at PathsV5.start (29.0, 133.7) facing the audience (heading 270), STILL while the Pinpoint calibrates.
- *   2. TURRET POINTING STRAIGHT OUT THE ROBOT FRONT (its encoder is zeroed at INIT).
+ *   2. TURRET POINTING STRAIGHT OUT THE ROBOT FRONT: the Axon servo turret (AryanAxonTurret, same as Aryan's TeleOp
+ *      Red) takes "front" at INIT once the Axon is awake - wait for "TURRET ZERO: zeroed" on telemetry.
  *   3. 4 preloads loaded. Nothing moves until START.
  */
 @Autonomous(name = "BioBuzz Auto V5 (full)", group = "BioBuzz")
@@ -81,7 +82,7 @@ public class AutoV5 extends LinearOpMode {
     private static final double TURRET_READY_DEG = 1.0; // was 3 - wait for a tight aim before feeding
 
     private Follower follower;
-    private TurretController turret;
+    private AryanAxonTurret turret;
     private Flywheel launcher;
     private DcMotor intake, transfer;
     private Servo flowerServo;
@@ -97,8 +98,7 @@ public class AutoV5 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        turret = new TurretController(hardwareMap); // zeroes the turret encoder: must face FRONT
-        TurretController.markAutoZero();             // TeleOp (keepingZero) keeps this zero
+        turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV5.start);
         goal = new RedHiveGoal(PathsV5.start.y());
@@ -125,8 +125,11 @@ public class AutoV5 extends LinearOpMode {
         // INIT: odometry only (nothing moves). Check the start pose on telemetry.
         while (opModeInInit()) {
             follower.update();
+            turret.update(); // wakes the Axon and takes "front" once its reading is steady
             Pose p = follower.pose();
             telemetry.addLine("Auto V5 ready. Turret facing robot FRONT? 4 preloads in?");
+            telemetry.addData("TURRET ZERO", turret.zeroStatus());
+            telemetry.addData("Turret", "%+.1f°  (%.3f V)", turret.angleDeg(), turret.volts());
             telemetry.addData("Pose", "(%.1f, %.1f) %.1f°  (should be 29.0, 133.7, 270)",
                     p.x(), p.y(), Math.toDegrees(p.heading()));
             telemetry.update();
@@ -286,6 +289,7 @@ public class AutoV5 extends LinearOpMode {
     /** Drive, aim the turret, run the launcher / intake / transfer. Call once per loop. */
     private void updateRobot() {
         follower.update();
+        turret.update(); // Axon encoder
         Pose pose = follower.pose();
         turret.updateHeading(pose.heading());
         goal.update(pose.y());
