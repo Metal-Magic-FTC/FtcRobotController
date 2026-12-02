@@ -136,6 +136,11 @@ public class TurretFixVision {
         limelight.stop();
     }
 
+    /** The Limelight, for OpModes that also read the tags directly (e.g. distance to the HIVE). */
+    public Limelight3A limelight() {
+        return limelight;
+    }
+
     /** Call every loop: after follower.update(), then before using follower.pose(). */
     public void update(Follower follower) {
         recordPose(follower.pose());
