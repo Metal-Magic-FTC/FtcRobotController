@@ -10,28 +10,28 @@ import com.qualcomm.robotcore.util.Range;
 /**
  * Axon MAX turret for "Aryan's TeleOp Red": CR servo "TurretServo" + its analog encoder wire "TurretEncoder".
  *
- * The encoder is ABSOLUTE, so position is measured from the two STOPS (measured in Turret Encoder Readout):
- *   turret 180 deg RIGHT (clockwise) stop = RIGHT_STOP_VOLTS, 180 deg LEFT (counter-clockwise) stop = LEFT_STOP_VOLTS.
- * Turning LEFT makes the voltage go DOWN (and wrap 0 -> 3.3 V inside the travel; handled here). The unused gap between
- * the stops is where the wrap is cut, so the angle never jumps anywhere inside the travel.
+ * TRAVEL (360 deg total): LEFT (counter-clockwise) stop at +MAX_DEG = +90, RIGHT (clockwise) stop at MIN_DEG = -270.
+ * Both stops point the same way (90 deg to the robot's left); the turret can never pass through there.
  *
- * FRONT (0 deg) = wherever the turret is when zeroHere() runs: the constructor (TeleOp INIT) and gamepad2 right stick
- * click. The stops stay where they physically are (from the voltages), whatever front was taken as.
+ * FRONT (0 deg) = where the turret is when it is zeroed: at INIT (once the Axon is awake) and on gamepad2 right stick
+ * click. The angle is measured from the voltage at front: turning LEFT makes the voltage go DOWN (it wraps 0 <-> 3.3 V
+ * somewhere in the travel; handled here). The wrap is cut in the middle of the small unused gap between the stops, so
+ * the angle never jumps anywhere inside the travel. The stops are relative to front, so ZERO WITH THE TURRET FACING FRONT.
  *
  * Angles: 0 = front, + = counter-clockwise from above (robot left), degrees. Gains: AxonTurretController (KP, KD, KV,
  * KS_LEFT / KS_RIGHT, TOLERANCE_DEG, MAX_POWER, SLEW_PER_SEC) - tune them with "Aryan Axon Turret Tuner".
  */
 public class AryanAxonTurret {
 
-    // ======================= MEASURED (Turret Encoder Readout, raw voltage at each stop) =======================
-    /** Raw voltage at the 180 deg RIGHT (clockwise from above) stop. */
-    private static final double RIGHT_STOP_MEASURED = 1.277;
-    /** Raw voltage at the 180 deg LEFT (counter-clockwise from above) stop. */
-    private static final double LEFT_STOP_MEASURED = 1.722;
+    // ======================= TRAVEL (degrees from FRONT, + = left / counter-clockwise) =======================
+    /** LEFT (counter-clockwise) stop. */
+    public static final double MAX_DEG = 90.0;
+    /** RIGHT (clockwise) stop. */
+    public static final double MIN_DEG = -270.0;
     /**
      * DIRECTION CHECK (Aryan's TeleOp, auto aim off): gamepad2 RB must turn the turret to the robot's LEFT (90 deg) and
      * the angle must read +90. If RB turns it to the RIGHT instead (everything mirrored), set MIRRORED = true: it
-     * swaps the two stops, the encoder direction AND the servo direction together.
+     * flips the encoder direction AND the servo direction together.
      */
     public static final boolean MIRRORED = false;
     /**
@@ -39,9 +39,6 @@ public class AryanAxonTurret {
      * START test says "SERVO DIRECTION BACKWARDS" when this is needed.
      */
     public static final boolean SERVO_REVERSED = AxonTurretController.SERVO_REVERSED;
-
-    public static final double RIGHT_STOP_VOLTS = MIRRORED ? LEFT_STOP_MEASURED : RIGHT_STOP_MEASURED;
-    public static final double LEFT_STOP_VOLTS = MIRRORED ? RIGHT_STOP_MEASURED : LEFT_STOP_MEASURED;
     /** +1: turning LEFT makes the voltage go DOWN (measured); -1 when MIRRORED. */
     private static final double LEFT_SIGN = MIRRORED ? -1 : 1;
     /** One full servo turn spans this many volts. */
@@ -56,20 +53,20 @@ public class AryanAxonTurret {
 
     /** Turret degrees per volt: 360 deg of servo per FULL_TURN_VOLTS, then the 3.2 : 2.75 gearing. */
     private static final double DEG_PER_VOLT = 360.0 / FULL_TURN_VOLTS * AxonEncoder.TURRET_REVS_PER_SERVO_REV;
-    /** Volts from the right stop to the left stop (going left = voltage down, through the wrap). */
-    private static final double SPAN_VOLTS = mod(LEFT_SIGN * (RIGHT_STOP_VOLTS - LEFT_STOP_VOLTS), FULL_TURN_VOLTS);
-    /** Unused gap between the stops; the wrap cut is put in its middle. */
-    private static final double GAP_VOLTS = FULL_TURN_VOLTS - SPAN_VOLTS;
+    /**
+     * Volts turned LEFT from front past which a reading is really on the RIGHT side of the travel: the middle of the
+     * unused gap between the left stop (MAX_DEG) and the right stop (MIN_DEG + one full servo turn).
+     */
+    private static final double WRAP_CUT_VOLTS =
+            (MAX_DEG / DEG_PER_VOLT + (FULL_TURN_VOLTS + MIN_DEG / DEG_PER_VOLT)) / 2;
 
     private final CRServo servo;
     private final AnalogInput encoder;
     private final ElapsedTime clock = new ElapsedTime();
 
     private double volts;
-    /** Turret degrees from the RIGHT stop (0 at the right stop, ~363 at the left stop). */
-    private double fromRight;
-    /** fromRight at FRONT (set by zeroHere). */
-    private double frontFromRight;
+    /** Encoder voltage at FRONT (set when zeroed). */
+    private double frontVolts = Double.NaN;
     private double angle, lastAngle = Double.NaN, turretVel = 0;
     private double lastTime = Double.NaN, loopDt = 0.02;
 
@@ -119,11 +116,7 @@ public class AryanAxonTurret {
         if (now < WAKE_SEC || now - steadySince < STEADY_SEC) return;
         zeroNow();
         initZeroed = true;
-        // Front should be about half way between the two stops: say so if it is not (turret not facing front?)
-        double off = frontFromRight - SPAN_VOLTS * DEG_PER_VOLT / 2;
-        zeroStatus = String.format(java.util.Locale.US, "zeroed at INIT (%.3f V)%s", volts, Math.abs(off) > 15
-                ? String.format(java.util.Locale.US, "  WARNING: %.0f° from the middle of the stops - was it facing FRONT?",
-                off) : "");
+        zeroStatus = String.format(java.util.Locale.US, "zeroed at INIT (%.3f V)", volts);
     }
 
     // ======================= READ (once per loop, after the bulk read) =======================
@@ -134,11 +127,8 @@ public class AryanAxonTurret {
         loopDt = Range.clip(dt, 0.001, 0.1);
 
         volts = encoder.getVoltage();
-        double d = mod(LEFT_SIGN * (RIGHT_STOP_VOLTS - volts), FULL_TURN_VOLTS); // volts turned LEFT from the right stop
-        if (d > SPAN_VOLTS + GAP_VOLTS / 2) d -= FULL_TURN_VOLTS;  // a little past the right stop
-        fromRight = d * DEG_PER_VOLT;
         serviceInitZero(now);
-        angle = fromRight - frontFromRight;
+        angle = angleFromFront(volts);
 
         if (!Double.isNaN(lastAngle) && dt > 1e-4) turretVel += 0.3 * ((angle - lastAngle) / dt - turretVel);
         lastAngle = angle;
@@ -160,14 +150,22 @@ public class AryanAxonTurret {
         return turretVel;
     }
 
-    /** Right (clockwise) stop, deg from front (negative). */
-    public double minDeg() {
-        return -frontFromRight;
+    /** Turret degrees from FRONT for an encoder voltage (0 until zeroed). */
+    private double angleFromFront(double v) {
+        if (Double.isNaN(frontVolts)) return 0;
+        double d = mod(LEFT_SIGN * (frontVolts - v), FULL_TURN_VOLTS); // volts turned LEFT from front
+        if (d > WRAP_CUT_VOLTS) d -= FULL_TURN_VOLTS;                   // really turned RIGHT
+        return d * DEG_PER_VOLT;
     }
 
-    /** Left (counter-clockwise) stop, deg from front (positive). */
+    /** Right (clockwise) stop, deg from front. */
+    public double minDeg() {
+        return MIN_DEG;
+    }
+
+    /** Left (counter-clockwise) stop, deg from front. */
     public double maxDeg() {
-        return SPAN_VOLTS * DEG_PER_VOLT - frontFromRight;
+        return MAX_DEG;
     }
 
     // ======================= MOTION =======================
@@ -287,7 +285,7 @@ public class AryanAxonTurret {
 
     // ======================= ZERO (TeleOp INIT, or gamepad2 right stick click) =======================
     private void zeroNow() {
-        frontFromRight = fromRight;
+        frontVolts = volts;
         angle = 0;
         lastAngle = Double.NaN;
         lastError = Double.NaN;
