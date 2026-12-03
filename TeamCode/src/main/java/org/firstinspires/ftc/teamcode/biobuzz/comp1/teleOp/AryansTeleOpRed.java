@@ -45,8 +45,8 @@ import java.util.List;
  *
  * TURRET: Axon MAX in CR mode ("TurretServo" = Continuous Rotation Servo) + its 4th wire ("TurretEncoder" = Analog
  * Input). Absolute encoder: ZEROED AT INIT - the turret must face the robot FRONT when INIT is pressed. The stops
- * (180 deg each way) come from the measured voltages in AryanAxonTurret, so they stay right whatever front was taken
- * as. Re-zero any time: face it front, click the gamepad2 RIGHT STICK. Nothing on gamepad1 controls the turret.
+ * (-270 right .. +90 left of front, AryanAxonTurret.MIN_DEG / MAX_DEG) are measured from front, so front must be right
+ * when zeroed. Re-zero any time: face it front, click the gamepad2 RIGHT STICK. Nothing on gamepad1 controls the turret.
  *
  * LAUNCHER: the 72 mm wheel ("launchMotor") runs the WHOLE match at a speed picked from the turret-to-cell distance
  * (FlywheelSpeedTable). Before the robot is localized it runs the measured wall-shot speed.

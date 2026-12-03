@@ -20,7 +20,8 @@ import java.util.Locale;
  *     then any non-zero command is pushed past the Axon's deadband: + KS_LEFT (turning left) / - KS_RIGHT (right)
  *   In the TeleOp, V cancels the robot's own turning during auto aim.
  *
- * STOPS: the measured ones in AryanAxonTurret (about +-181 deg); targets stay 3 deg inside, power never pushes past.
+ * STOPS: AryanAxonTurret's, -270 (right) .. +90 (left) from front; targets stay 3 deg inside, power never pushes past.
+ * The STEP and TRACK tests run around the MIDDLE of that travel (-90 = pointing out the robot's right side).
  *
  * BEFORE INIT: turret pointing straight out the robot FRONT (it is zeroed at INIT). Robot still; only the turret moves.
  * Robot config: "TurretServo" = Continuous Rotation Servo, "TurretEncoder" = Analog Input.
@@ -29,7 +30,7 @@ import java.util.Locale;
  *   TESTS
  *     START  - DEADBAND finder: power creeps up each way (from standstill) until the turret moves 1 deg ->
  *              KS_LEFT / KS_RIGHT (applied). Also checks the servo direction.
- *     A      - STEP test on/off: target 0 -> +size -> 0 -> -size ... every 2 s (KP, KD)
+ *     A      - STEP test on/off: target mid -> mid+size -> mid -> mid-size ... every 2 s, mid = -90 (KP, KD)
  *     X      - TRACK test on/off: target sweeps back and forth at a steady speed (KV)
  *     Y      - step size (5, 15, 45, 120 deg) or, in TRACK, sweep speed (45, 90, 180 deg/s)
  *     B      - stop the test, hold 0         left stick X (while holding) - turn by hand (stops apply)
@@ -51,7 +52,9 @@ public class AryanAxonTurretTuner extends LinearOpMode {
     private static final double STEP_DWELL_SEC = 2.0;
     private static final double SETTLE_HOLD_SEC = 0.25;
     private static final double STEADY_WINDOW_SEC = 0.5;
-    private static final double TRACK_LOW = -120, TRACK_HIGH = 120; // deg, well inside the stops
+    /** Middle of the travel (-270 .. +90): the step and track tests are centered here. */
+    private static final double MID = (AryanAxonTurret.MIN_DEG + AryanAxonTurret.MAX_DEG) / 2;
+    private static final double TRACK_LOW = MID - 120, TRACK_HIGH = MID + 120; // deg, well inside the stops
     private static final double[] FACTORS = {0.01, 0.05, 0.10, 0.25};
     private static final String[] NAMES = {"KP", "KD", "KV", "KS_LEFT", "KS_RIGHT", "TOLERANCE_DEG", "MAX_POWER",
             "SLEW_PER_SEC"};
@@ -135,7 +138,7 @@ public class AryanAxonTurretTuner extends LinearOpMode {
                     if (target <= TRACK_LOW) { target = TRACK_LOW; trackDir = 1; turning = true; }
                     turret.track(target, turning ? 0 : trackDir * rate);
                     // Measure only in the middle of a sweep (it needs a moment to catch up after each turnaround)
-                    if (Math.abs(target) < 0.6 * TRACK_HIGH) {
+                    if (Math.abs(target - MID) < 0.6 * (TRACK_HIGH - MID)) {
                         double err = target - now;
                         lagSum += err * trackDir;
                         absSum += Math.abs(err);
@@ -191,7 +194,7 @@ public class AryanAxonTurretTuner extends LinearOpMode {
         if (gamepad1.startWasPressed()) {
             mode = Mode.KS_FIND;
             ksPos = ksNeg = Double.NaN;
-            ksDir = now > 0 ? -1 : 1; // toward the middle of the travel first
+            ksDir = now > MID ? -1 : 1; // toward the middle of the travel first
             ksPower = 0;
             ksWaiting = true;
             ksStillFor = 0;
@@ -268,7 +271,7 @@ public class AryanAxonTurretTuner extends LinearOpMode {
     private void startStep(double t, double now) {
         int[] seq = {1, 0, -1, 0};
         stepFrom = now;
-        stepTo = seq[stepPhase] * STEP_SIZES[stepIdx];
+        stepTo = MID + seq[stepPhase] * STEP_SIZES[stepIdx];
         target = stepTo;
         stepStart = t;
         rise90 = inBandSince = Double.NaN;
