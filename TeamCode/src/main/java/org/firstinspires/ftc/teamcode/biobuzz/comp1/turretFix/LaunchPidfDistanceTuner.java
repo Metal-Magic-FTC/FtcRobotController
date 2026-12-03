@@ -272,9 +272,9 @@ public class LaunchPidfDistanceTuner extends LinearOpMode {
     private void handleTuningButtons() {
         if (gamepad2.yWasPressed()) targetTps = Math.min(MAX_TPS, targetTps + VELOCITY_STEP_TPS);
         if (gamepad2.aWasPressed()) targetTps = Math.max(MIN_TPS, targetTps - VELOCITY_STEP_TPS);
-        if (gamepad1.bWasPressed()) targetTps = FIXED_B_TPS;
-        if (gamepad1.aWasPressed()) targetTps = FIXED_A_TPS;
-        if (gamepad1.xWasPressed()) targetTps = FIXED_X_TPS;
+//        if (gamepad1.bWasPressed()) targetTps = FIXED_B_TPS;
+//        if (gamepad1.aWasPressed()) targetTps = FIXED_A_TPS;
+//        if (gamepad1.xWasPressed()) targetTps = FIXED_X_TPS;
 
         if (gamepad2.dpadRightWasPressed()) selected = (selected + 1) % ITEMS.length;
         if (gamepad2.dpadLeftWasPressed()) selected = (selected + ITEMS.length - 1) % ITEMS.length;
