@@ -44,6 +44,10 @@ public class PathsV5 {
 
     // Path 5: corner -> back to the shooting spot (path 3's end), the same curve as path 4 driven backwards
 
+    // Park: shooting spot -> park (the original path 5's control point and end, from "yeehw.pp (2).json")
+    private final Pose parkControl = P.of(42.08944374983573, 69.46583013418234, 0);
+    private final Pose parkEnd = P.of(13.400270105717619, 96.15005452351028, 125);
+
     /** Start -> lined up in front of the far wall FLOWER. */
     public Path path1() {
         return Paths.curve(start, p1Control, p1End).linear(start, p1End);
@@ -72,5 +76,10 @@ public class PathsV5 {
     /** Corner -> back to the shooting spot after the second FLOWER (path 3's end), path 4 in reverse. */
     public Path path5() {
         return Paths.curve(p4End, p4Control2, p4Control1, p3End).linear(p4End, p3End);
+    }
+
+    /** Shooting spot -> park, after the last shots. */
+    public Path park() {
+        return Paths.curve(p3End, parkControl, parkEnd).linear(p3End, parkEnd);
     }
 }
