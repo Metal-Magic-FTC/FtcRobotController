@@ -44,8 +44,10 @@ public class PathsV5 {
 
     // Path 5: corner -> back to the shooting spot (path 3's end), the same curve as path 4 driven backwards
 
-    // Park: shooting spot -> park (the original path 5's control point and end, from "yeehw.pp (2).json")
-    private final Pose parkControl = P.of(42.08944374983573, 69.46583013418234, 0);
+    // Park: shooting spot -> park (end from "yeehw.pp (2).json"). Two control points keep the robot to the LEFT
+    // (x <= ~33) so it clears the red HIVE's metal frame, which starts around x = 47, y = 52..92 (manual 9-8).
+    private final Pose parkControl1 = P.of(32.0, 30.0, 0);
+    private final Pose parkControl2 = P.of(22.0, 72.0, 0);
     private final Pose parkEnd = P.of(13.400270105717619, 96.15005452351028, 125);
 
     /** Start -> lined up in front of the far wall FLOWER. */
@@ -80,6 +82,6 @@ public class PathsV5 {
 
     /** Shooting spot -> park, after the last shots. */
     public Path park() {
-        return Paths.curve(p3End, parkControl, parkEnd).linear(p3End, parkEnd);
+        return Paths.curve(p3End, parkControl1, parkControl2, parkEnd).linear(p3End, parkEnd);
     }
 }
