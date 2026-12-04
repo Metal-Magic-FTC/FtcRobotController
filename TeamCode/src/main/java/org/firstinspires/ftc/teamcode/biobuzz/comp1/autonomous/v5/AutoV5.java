@@ -80,6 +80,7 @@ public class AutoV5 extends LinearOpMode {
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = 13.0;  // preload correction (20 was ~7 deg too far left)
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
+    private static final double LAST_AIM_OFFSET_DEG = 10.0;     // last 4 shots (back at the shooting spot): ~10 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     private static final double RAMP_DOWN = 0.380;
     private static final double RAMP_UP = 1.0;   // same as the TeleOp
@@ -187,9 +188,11 @@ public class AutoV5 extends LinearOpMode {
         flowerServo.setPosition(RAMP_UP);                                // ramp UP before the corner run
         runPath(path4, "10. Path 4 -> corner (intaking)");               // 10.
         holdFor(CORNER_INTAKE_SEC, "10. Intaking in corner");
+        aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
         runPath(path5, "11. Path 5 -> back to the shooting spot");       // 11.
         holdFor(LAST_SHOT_PAUSE_SEC, "12. Settling before the last shots");
         shoot("12. Shooting from the shooting spot");                    // 12.
+        aimOffsetDeg = 0;
 
         intakeOn = false;                                                // 13.
         turretToFront = true;                                            // turret to 0 (front) for TeleOp
