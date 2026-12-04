@@ -171,7 +171,12 @@ public class AryanAxonTurret {
     // ======================= MOTION =======================
     /** Point at a field position (robot pose inches / radians). Returns the target, deg. */
     public double aimAt(double x, double y, double heading, double goalX, double goalY) {
-        targetDeg = chooseTarget(TurretController.desiredDeg(x, y, heading, goalX, goalY));
+        return aimAt(x, y, heading, goalX, goalY, 0);
+    }
+
+    /** Like aimAt, plus offsetDeg (+ = further LEFT / counter-clockwise) on top of the computed aim. */
+    public double aimAt(double x, double y, double heading, double goalX, double goalY, double offsetDeg) {
+        targetDeg = chooseTarget(TurretController.desiredDeg(x, y, heading, goalX, goalY) + offsetDeg);
         // Robot turning counter-clockwise -> the turret must turn clockwise (relative to the robot) to stay on target
         drive(targetDeg, -robotOmegaDeg);
         return targetDeg;
