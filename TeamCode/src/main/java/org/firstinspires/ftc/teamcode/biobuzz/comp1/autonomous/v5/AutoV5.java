@@ -38,8 +38,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  *   8. Path 3 -> shooting spot
  *   9. Shoot
  *  10. Path 4 -> corner, intaking on the way (+ a short hold in the corner)
- *  11. Shoot from the corner
- *  12. Path 5 -> park, intake off
+ *  11. Path 5 -> back to the shooting spot (path 3 end), aiming on the way
+ *  12. Shoot from there, then intake off and the turret locked at 0 for TeleOp
  *
  * BEFORE PRESSING INIT
  *   1. Robot at PathsV5.start (29.0, 133.7) facing the audience (heading 270), STILL while the Pinpoint calibrates.
@@ -55,15 +55,15 @@ public class AutoV5 extends LinearOpMode {
     private static final double TIP_TIMEOUT_SEC = Double.POSITIVE_INFINITY;
     private static final int RED_TAG_CONFIRM_FRAMES = 5;
     /** Before feeding: wait (up to this) for the launcher to be at speed and the turret on target. */
-    private static final double READY_TIMEOUT_SEC = 1.0;
+    private static final double READY_TIMEOUT_SEC = 0.6; // was 1.0
     /** How long the transfer feeds per shot (long enough for all 4 balls). */
-    private static final double SHOOT_SEC = 2.0;
+    private static final double SHOOT_SEC = 1.6; // was 2.0
     /** Parked at a FLOWER pulling balls out. */
-    private static final double FLOWER_INTAKE_SEC = 1.5;
+    private static final double FLOWER_INTAKE_SEC = 1.2; // was 1.5
     /** First FLOWER: intake + feed the launcher together for FLOWER_INTAKE_SEC + this (to clear the last ball). */
-    private static final double FLOWER_FEED_EXTRA_SEC = 1.0;
+    private static final double FLOWER_FEED_EXTRA_SEC = 0.7; // was 1.0
     /** Extra time sitting in the corner after path 4 to finish grabbing balls. */
-    private static final double CORNER_INTAKE_SEC = 0.5;
+    private static final double CORNER_INTAKE_SEC = 0.3; // was 0.5
     /** Speed for the straight drive into the far wall FLOWER, fraction of top speed (1.0 = full). */
     /** runPathUntilStalled: "stopped" = moved less than STALL_MOVE_IN for STALL_SEC (checked after STALL_MIN_SEC). */
     private static final double STALL_MOVE_IN = 0.3;
@@ -76,6 +76,9 @@ public class AutoV5 extends LinearOpMode {
     // ======================= MECHANISMS (same as the TeleOp) =======================
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
+    /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
+    private static final double PRELOAD_AIM_OFFSET_DEG = 20.0;  // preload shots aimed ~20 deg too far right
+    private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     private static final double RAMP_DOWN = 0.380;
     private static final double RAMP_UP = 1.0;   // same as the TeleOp
@@ -94,7 +97,13 @@ public class AutoV5 extends LinearOpMode {
     private boolean intakeOn = true;
     private boolean feeding = false;
     private boolean mechanismsOn = false;
-    private double launchTps = FlywheelSpeedTable.DEFAULT_TPS;
+    /** Added to the turret aim while it is set (degrees, + = left). */
+    private double aimOffsetDeg = 0;
+    /** Final path: hold the turret at 0 (front) for TeleOp instead of aiming. */
+    private boolean turretToFront = false;
+    /** Every launch speed in this Auto times this. 0.95 = 5% slower than the speed table (was 0.91, raised a bit after field testing). */
+    private static final double LAUNCH_SCALE = 0.95; // was 0.91
+    private double launchTps = LAUNCH_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
     private double turretTarget = Double.NaN;
     private String step = "init";
 
@@ -148,14 +157,18 @@ public class AutoV5 extends LinearOpMode {
 
         waitForRedHive();                                                // 1. wait for the tip
         limelight.stop();
+        aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         shoot("2. Shooting preloads");                                   // 2.
+        aimOffsetDeg = 0;
 
         runPath(path1, "3. Path 1 -> in front of far wall FLOWER");       // 3.
         // The end of this path is ~2 in INSIDE the FLOWER, so the robot can never reach it. Stop as soon as the robot
         // stops moving (it's touching the FLOWER) and hold THAT spot - otherwise the follower keeps ramming forward
         // the whole time it intakes and shoots (the "pow pow pow"), which also drags the battery and launcher down.
         runPathUntilStalled(intoFlower, "3. Into the FLOWER (slow)", INTO_FLOWER_SPEED);
+        aimOffsetDeg = FLOWER1_AIM_OFFSET_DEG;
         intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4+5. Intaking + shooting at FLOWER");
+        aimOffsetDeg = 0;
 
         // Ends 1 in further into the FLOWER; if it is already up against it, stop pushing there (no 6 s timeout)
         runPathUntilStalled(path2, "6. Path 2 -> red wall FLOWER", 1.0); // 6.
@@ -166,14 +179,15 @@ public class AutoV5 extends LinearOpMode {
         flowerServo.setPosition(RAMP_UP);                                // ramp UP before the corner run
         runPath(path4, "10. Path 4 -> corner (intaking)");               // 10.
         holdFor(CORNER_INTAKE_SEC, "10. Intaking in corner");
-        shoot("11. Shooting from corner");                               // 11.
+        runPath(path5, "11. Path 5 -> back to the shooting spot");       // 11.
+        shoot("12. Shooting from the shooting spot");                    // 12.
 
-        intakeOn = false;                                                // 12.
-        runPath(path5, "12. Path 5 -> park");
+        intakeOn = false;
+        turretToFront = true;                                            // turret to 0 (front) for TeleOp
 
-        // Done: hold the park spot, everything else off
+        // Done: hold the shooting spot, everything else off
         mechanismsOn = false;
-        step = "Done - parked";
+        step = "Done - at the shooting spot";
         while (opModeIsActive()) {
             updateRobot();
             telemetry.update();
@@ -318,7 +332,8 @@ public class AutoV5 extends LinearOpMode {
         goal.update(pose.y());
 
         if (!mechanismsOn) {
-            turret.stop();
+            if (turretToFront) turret.holdDeg(0); // parked: keep the turret locked at front for TeleOp
+            else turret.stop();
             launcher.stopMotors();
             intake.setPower(0);
             transfer.setPower(0);
@@ -326,13 +341,14 @@ public class AutoV5 extends LinearOpMode {
             return;
         }
 
-        turretTarget = turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y());
+        turretTarget = turretToFront ? turret.holdDeg(0)
+                : turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y(), aimOffsetDeg);
 
         // Launcher speed from the turret-to-cell distance (same table as the TeleOp)
         double h = pose.heading();
         double tx = pose.x() + TurretConstants.TURRET_FORWARD_IN * Math.cos(h) - TurretConstants.TURRET_LEFT_IN * Math.sin(h);
         double ty = pose.y() + TurretConstants.TURRET_FORWARD_IN * Math.sin(h) + TurretConstants.TURRET_LEFT_IN * Math.cos(h);
-        launchTps = FlywheelSpeedTable.velocityFor(Math.hypot(goal.x() - tx, goal.y() - ty));
+        launchTps = LAUNCH_SCALE * FlywheelSpeedTable.velocityFor(Math.hypot(goal.x() - tx, goal.y() - ty));
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 
         intake.setPower(intakeOn ? INTAKE_POWER : 0);

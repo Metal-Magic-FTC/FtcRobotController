@@ -42,9 +42,7 @@ public class PathsV5 {
     private final Pose p4Control2 = P.of(2.9968411001487762, 25.146116705573554, 0);
     private final Pose p4End = P.of(5.706834024559205, 10.892003897358878, 270);
 
-    // Path 5: corner -> park
-    private final Pose p5Control = P.of(42.08944374983573, 69.46583013418234, 0);
-    private final Pose p5End = P.of(13.400270105717619, 96.15005452351028, 125);
+    // Path 5: corner -> back to the shooting spot (path 3's end), the same curve as path 4 driven backwards
 
     /** Start -> lined up in front of the far wall FLOWER. */
     public Path path1() {
@@ -71,8 +69,8 @@ public class PathsV5 {
         return Paths.curve(p3End, p4Control1, p4Control2, p4End).linear(p3End, p4End);
     }
 
-    /** Corner -> park. */
+    /** Corner -> back to the shooting spot after the second FLOWER (path 3's end), path 4 in reverse. */
     public Path path5() {
-        return Paths.curve(p4End, p5Control, p5End).linear(p4End, p5End);
+        return Paths.curve(p4End, p4Control2, p4Control1, p3End).linear(p4End, p3End);
     }
 }

@@ -30,11 +30,11 @@ public class Flywheel {
 
     // ======================= TUNED VALUES (12 V normalized) =======================
     /** Power that just barely gets the wheel turning. FlywheelKsTuner. */
-    public static double KS = 0.11; // measured with FlywheelKsTuner
+    public static double KS = 0.047; // measured with FlywheelKsTuner (was 0.11)
     /** Power per flywheel RPM that holds a target without P. FlywheelKvTuner. ~1 / free RPM to start. */
-    public static double KV = 0.000168; // measured with FlywheelKvTuner
+    public static double KV = 0.000185; // measured with FlywheelKvTuner (was 0.000168, with kS 0.047)
     /** Extra power per RPM of error. FlywheelKpTuner. */
-    public static double KP = 0.00162; // BioBuzzTeleOp gamepad1 dpad down cycles 0.001 / 0.0012 / 0.0015 / 0.00162 / 0.0018
+    public static double KP = 0.00122; // FlywheelKpTuner, with kS 0.047 / kV 0.000185 (was 0.00162). TeleOps start here; gamepad1 dpad down cycles
 
     // ======================= DIP BOOST =======================
     public static boolean BOOST_ENABLED = true;

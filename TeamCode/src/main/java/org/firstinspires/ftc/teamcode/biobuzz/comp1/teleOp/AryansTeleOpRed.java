@@ -62,7 +62,7 @@ import java.util.List;
  *   Y               - flip intake direction
  *   LEFT BUMPER     - hold: flower ramp DOWN (otherwise UP the whole match)
  *   DPAD UP         - transfer feed speed: slow (default) <-> full
- *   DPAD DOWN       - launcher kP: 0.0018 (start) -> 0.002 -> 0.001 -> 0.0012 -> 0.0015 -> 0.00162 -> back
+ *   DPAD DOWN       - launcher kP: 0.00122 (start, tuned) -> 0.0015 -> 0.00162 -> 0.0018 -> 0.002 -> 0.001 -> back
  *   B / A / X       - launcher FIXED speed 1555 / 1605 / 1505 (press the same one again = back to auto distance)
  *
  * gamepad2:
@@ -172,13 +172,15 @@ public class AryansTeleOpRed extends LinearOpMode {
     /** Fixed launcher speeds on gamepad1 B / A / X (ticks/s). NaN = auto speed from distance. */
     // was 1650 / 1700 / 1600 - shots went too far with the new Flywheel controller
     private static final double FIXED_B_TPS = 1555, FIXED_A_TPS = 1605, FIXED_X_TPS = 1505; // +3% (was 1510/1560/1460)
+    /** Every launch speed in this TeleOp (table AND fixed B/A/X) times this. 0.91 = 9% slower: shots overshot on the field (0.85 was too much). */
+    private static final double LAUNCH_SCALE = 0.91;
     /** Live speed trim on gamepad2 dpad up/down, applied to EVERY launcher speed (auto and presets). */
     private static final double TRIM_STEP = 0.02;
     private double speedTrim = 1.0; // table is calibrated on the 1520 wall shot now (was 1.03)
     private double fixedTps = Double.NaN;
     /** Launcher kP options, cycled with gamepad1 dpad down. */
-    private static final double[] KP_OPTIONS = {0.001, 0.0012, 0.0015, 0.00162, 0.0018, 0.002};
-    private int kpIndex = 4; // starts at 0.0018 (was 0.00162)
+    private static final double[] KP_OPTIONS = {0.001, 0.00122, 0.0015, 0.00162, 0.0018, 0.002};
+    private int kpIndex = 1; // starts at 0.00122 (tuned)
 
     private Follower follower;
     private Limelight3A limelight;
@@ -407,7 +409,8 @@ public class AryansTeleOpRed extends LinearOpMode {
         if (gamepad1.xWasPressed()) fixedTps = fixedTps == FIXED_X_TPS ? Double.NaN : FIXED_X_TPS;
         if (gamepad2.dpadUpWasPressed()) speedTrim += TRIM_STEP;
         if (gamepad2.dpadDownWasPressed()) speedTrim = Math.max(0.5, speedTrim - TRIM_STEP);
-        launchTargetTps = speedTrim * (Double.isNaN(fixedTps) ? FlywheelSpeedTable.velocityFor(shotDistanceIn) : fixedTps);
+        launchTargetTps = LAUNCH_SCALE * speedTrim
+                * (Double.isNaN(fixedTps) ? FlywheelSpeedTable.velocityFor(shotDistanceIn) : fixedTps);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTargetTps)); // must run every loop
     }
 

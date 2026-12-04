@@ -44,12 +44,12 @@ public class AxonTurretController {
     /** Measured (START test): 224 deg/s @ 0.2, 444 deg/s @ 0.4 -> ~1100 deg/s per unit power -> KV = 0.00096. */
     public static double KV = 0.00096;
     /** Extra friction push. Fades in over KS_RAMP_DEG past the tolerance. Mostly replaced by SERVO_DEADBAND. */
-    public static double KS = 0.07028; // tuned 12/1 (KS finder)
+    public static double KS = 0.047; // same as KS_LEFT / KS_RIGHT (was 0.07028)
     /**
      * AryanAxonTurret only: the power the Axon needs before it moves at all (its CR deadband), each way. Every command
-     * is pushed past it, so small errors still move the turret. Measured 12/1: +0.078. Re-measure: tuner START.
+     * is pushed past it, so small errors still move the turret. Measured: 0.047 (was 0.078 on 12/1). Re-measure: tuner START.
      */
-    public static double KS_LEFT = 0.078, KS_RIGHT = 0.078;
+    public static double KS_LEFT = 0.047, KS_RIGHT = 0.047;
     /**
      * The Axon in CR mode ignores powers smaller than this (its neutral deadband). Every non-zero command is shifted
      * up past it, so small corrections (slow tracking while the robot turns) actually move the turret instead of
