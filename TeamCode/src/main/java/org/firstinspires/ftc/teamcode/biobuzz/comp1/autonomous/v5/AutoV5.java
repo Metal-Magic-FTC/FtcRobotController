@@ -125,6 +125,8 @@ public class AutoV5 extends LinearOpMode {
     private double speedBoost = 1.0;
     /** Pause before the last 4 shots so the robot and launcher settle. */
     private static final double LAST_SHOT_PAUSE_SEC = 0.25;
+    /** Pause before the preload shots (after path 1) so the robot and launcher settle. */
+    private static final double PRELOAD_PAUSE_SEC = 0.5;
     private double turretTarget = Double.NaN;
     private String step = "init";
 
@@ -183,6 +185,7 @@ public class AutoV5 extends LinearOpMode {
         speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // set before path 1 so it is up to speed on arrival
         runPath(path1, "2. Path 1 -> in front of far wall FLOWER");       // 2. (turret aims + launcher spins on the way)
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
+        holdFor(PRELOAD_PAUSE_SEC, "3. Settling before the preloads");
         shoot("3. Shooting preloads (before driving into the FLOWER)");  // 3.
         aimOffsetDeg = 0;
 
