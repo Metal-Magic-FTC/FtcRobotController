@@ -54,10 +54,10 @@ public class AutoV6 extends LinearOpMode {
     // ======================= MECHANISMS (same as the TeleOp) =======================
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
-    /** Added to EVERY shot, degrees (+ = further LEFT). Shots were landing ~15 deg to the right. */
-    private static final double AIM_TRIM_DEG = 15.0;
+    /** Added to EVERY shot, degrees (+ = further LEFT). +15 shot ~20 deg too far left, so 20 deg right of that. */
+    private static final double AIM_TRIM_DEG = -5.0;
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
-    private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for both shots at spot 2
+    private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for the shot at spot 2
     private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
     private static final double LAST_AIM_OFFSET_DEG = 10.0;     // last shots, after path 7 at (47, 130)
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
@@ -130,7 +130,7 @@ public class AutoV6 extends LinearOpMode {
         // Build the paths during INIT so START is instant
         PathsV6 paths = new PathsV6();
         Path path1 = paths.path1(), path2 = paths.path2(), path3 = paths.path3(),
-                path4 = paths.path4(), path5 = paths.path5(), path6 = paths.path6(),
+                path5 = paths.path5(), path6 = paths.path6(),
                 path7 = paths.path7(), park = paths.park();
 
         // INIT: odometry only (nothing moves). The pose shown is just what setPose() set: place the robot by hand.
@@ -165,13 +165,13 @@ public class AutoV6 extends LinearOpMode {
         shoot("1. Shooting preloads");
         aimOffsetDeg = 0;
 
-        // 2. Path 1 -> GARDEN (ends against the wall: stop pushing once stalled), ramp DOWN and intake there
-        flowerServo.setPosition(RAMP_UP);                              // ramp DOWN to pull balls out of the GARDEN
+        // 2. Path 1 -> GARDEN (ends against the wall: stop pushing once stalled), intake there
+        flowerServo.setPosition(RAMP_UP);                              // ramp stays UP for the GARDEN
         runPathUntilStalled(path1, "2. Path 1 -> GARDEN");
         holdFor(FLOWER_INTAKE_SEC, "2. Intaking from GARDEN");
         flowerServo.setPosition(RAMP_UP);
 
-        // 3. Path 2 -> shooting spot 2 (64, 132), shoot
+        // 3. Path 2 -> shooting spot 2 (66, 132) through the gap between the HIVE and the FLOWER, shoot
         runPath(path2, "3. Path 2 -> shooting spot 2");
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         shoot("3. Shooting at spot 2");
@@ -186,31 +186,25 @@ public class AutoV6 extends LinearOpMode {
         aimOffsetDeg = 0;
         flowerServo.setPosition(RAMP_UP);
 
-        // 5. Path 4 -> back to shooting spot 2, shoot
-        runPath(path4, "5. Path 4 -> shooting spot 2");
-        aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
-        shoot("5. Shooting at spot 2");
-        aimOffsetDeg = 0;
-
-        // 6. Path 5 -> corner, then path 6 -> into the wall, intaking the whole way
-        runPath(path5, "6. Path 5 -> corner (intaking)");
+        // 5. Path 5 -> straight from the FLOWER to the corner, then path 6 -> into the wall, intaking the whole way
+        runPath(path5, "5. Path 5 -> corner (intaking)");
         // Path 6 ends against the wall FLOWER: like V5's red wall FLOWER, stop pushing once stalled, then intake there
         flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
-        runPathUntilStalled(path6, "6. Path 6 -> into the wall FLOWER");
-        holdFor(FLOWER_INTAKE_SEC, "6. Intaking from wall FLOWER");
+        runPathUntilStalled(path6, "5. Path 6 -> into the wall FLOWER");
+        holdFor(FLOWER_INTAKE_SEC, "5. Intaking from wall FLOWER");
         flowerServo.setPosition(RAMP_UP);
 
-        // 7. Path 7 -> back to (47, 130), shoot the last balls
+        // 6. Path 7 -> back to (47, 130), shoot the last balls
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
-        runPath(path7, "7. Path 7 -> last shooting spot");
-        holdFor(LAST_SHOT_PAUSE_SEC, "7. Settling before the last shots");
-        shoot("7. Last shots");
+        runPath(path7, "6. Path 7 -> last shooting spot");
+        holdFor(LAST_SHOT_PAUSE_SEC, "6. Settling before the last shots");
+        shoot("6. Last shots");
         aimOffsetDeg = 0;
 
-        // 8. Park: intake off, turret to 0 (front) for TeleOp
+        // 7. Park: intake off, turret to 0 (front) for TeleOp
         intakeOn = false;
         turretToFront = true;
-        runPath(park, "8. Park");
+        runPath(park, "7. Park");
 
         // Done: hold the park spot, everything else off
         mechanismsOn = false;
