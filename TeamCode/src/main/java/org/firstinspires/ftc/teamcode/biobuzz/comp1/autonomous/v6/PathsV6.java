@@ -20,10 +20,13 @@ public class PathsV6 {
     private final Pose p1Control = P.of(30, 35, 0);
     private final Pose p1End = P.of(5, 10.5, 270);
 
-    // Path 2: GARDEN -> shooting spot 2
-    private final Pose p2Control1 = P.of(15, 84, 0);
+    // Path 2: GARDEN -> shooting spot 2. Up the left side, across the gap between the red HIVE (frame to y ~92) and
+    // the FLOWER (face at y ~137) at y ~112, then up into spot 2 from below. Robot edges clear the HIVE by ~3 in,
+    // the FLOWER by ~2.6 in and the left wall by ~1.3 in (16.5 in robot, either turn direction).
+    private final Pose p2Control1 = P.of(15, 125, 0);
+    private final Pose p2Control2 = P.of(73, 114, 0);
 
-    private final Pose p2End = P.of(64, 132, 90);
+    private final Pose p2End = P.of(66, 132, 90); // was (64, 132): only ~1 in from the FLOWER's side
 
     // Path 3: shooting spot 2 -> into the FLOWER (end is ~1 in inside the FLOWER, so it is driven until stalled)
     private final Pose p3Control = P.of(55, 95, 0);
@@ -52,21 +55,16 @@ public class PathsV6 {
 
     /* garden to shoot2  */
     public Path path2() {
-        return Paths.curve(p1End, p2Control1, p2End).linear(p1End, p2End);
+        return Paths.curve(p1End, p2Control1, p2Control2, p2End).linear(p1End, p2End);
     }
     /* shoot2 to flower  */
     public Path path3() {
         return Paths.curve(p2End, p3Control, p3End).constant(p3End);
     }
 
-    /* flower to shooting spot 2 */
-    public Path path4() {
-        return Paths.curve(p3End, p3Control, p2End).linear(p3End, p2End);
-    }
-
-    /* shooting spot 2 to corner */
+    /* FLOWER to corner (there is no path 4: the robot goes straight from the FLOWER to the corner) */
     public Path path5() {
-        return Paths.curve(p2End, p5Control, p5End).linear(p2End, p5End);
+        return Paths.curve(p3End, p5Control, p5End).linear(p3End, p5End);
     }
 
     /* corner to wall FLOWER */
