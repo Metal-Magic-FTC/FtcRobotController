@@ -50,6 +50,13 @@ public class AryanAxonTurret {
     /** A re-zero only happens once the turret is slower than this (deg/s), so front is not taken while moving. */
     private static final double ZERO_MAX_SPEED = 10.0;
     private static final double ZERO_TIMEOUT_SEC = 1.0;
+    /**
+     * Encoder glitch filter: a reading that jumps more than GLITCH_BASE_DEG + MAX_TURRET_DPS * loop time from the last
+     * one is ignored (the turret can't move that fast), for up to GLITCH_MAX_LOOPS loops in a row.
+     */
+    private static final double GLITCH_BASE_DEG = 10.0, MAX_TURRET_DPS = 1000.0;
+    private static final int GLITCH_MAX_LOOPS = 3;
+    private int glitchLoops = 0, glitchCount = 0;
 
     /** Turret degrees per volt: 360 deg of servo per FULL_TURN_VOLTS, then the 3.2 : 2.75 gearing. */
     private static final double DEG_PER_VOLT = 360.0 / FULL_TURN_VOLTS * AxonEncoder.TURRET_REVS_PER_SERVO_REV;
@@ -128,7 +135,19 @@ public class AryanAxonTurret {
 
         volts = encoder.getVoltage();
         serviceInitZero(now);
-        angle = angleFromFront(volts);
+        double raw = angleFromFront(volts);
+        // GLITCH FILTER: where the encoder wraps 3.3 V <-> 0 V, the hub can catch a voltage in between, which reads as
+        // a sudden jump of tens of degrees. The turret can't move that far in one loop, so keep the last reading
+        // (for at most GLITCH_MAX_LOOPS loops in a row - after that the new reading is accepted as real).
+        double maxJump = GLITCH_BASE_DEG + MAX_TURRET_DPS * Math.max(dt, 0);
+        if (!Double.isNaN(lastAngle) && Math.abs(raw - lastAngle) > maxJump && glitchLoops < GLITCH_MAX_LOOPS) {
+            glitchLoops++;
+            glitchCount++;
+            angle = lastAngle;
+        } else {
+            glitchLoops = 0;
+            angle = raw;
+        }
 
         if (!Double.isNaN(lastAngle) && dt > 1e-4) turretVel += 0.3 * ((angle - lastAngle) / dt - turretVel);
         lastAngle = angle;
@@ -136,6 +155,11 @@ public class AryanAxonTurret {
 
     public double angleDeg() {
         return angle;
+    }
+
+    /** How many encoder readings the glitch filter has thrown away since INIT. */
+    public int glitchCount() {
+        return glitchCount;
     }
 
     public double volts() {

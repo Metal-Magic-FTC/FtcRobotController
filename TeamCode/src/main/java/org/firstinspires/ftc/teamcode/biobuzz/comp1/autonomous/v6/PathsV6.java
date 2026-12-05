@@ -36,9 +36,8 @@ public class PathsV6 {
 
     private final Pose p5End = P.of(24, 46.5, 180);
 
-    private final Pose p6Control = P.of(26.5, 95, 0);
 
-    private final Pose p6End = P.of(24, 46.5, 180);
+    private final Pose p6End = P.of(7, 46.5, 180);
 
     // Path 5: corner -> back to the shooting spot (path 3's end), the same curve as path 4 driven backwards
 
@@ -72,10 +71,10 @@ public class PathsV6 {
     }
 
     public Path path6() {
-        return Paths.curve(p5End, , ).linear(p5End, p3End);
+        return Paths.curve(p5End,p6End).linear(p5End, p6End);
     }
     public Path path7() {
-        return Paths.curve(p5End, p5Control, p3End).linear(p5End, p3End);
+        return Paths.curve(p6End, p5Control, p3End).linear(p5End, p3End);
     }
 
 

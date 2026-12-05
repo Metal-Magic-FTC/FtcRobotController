@@ -78,7 +78,7 @@ public class AutoV5 extends LinearOpMode {
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
-    private static final double PRELOAD_AIM_OFFSET_DEG = 13.0;  // preload correction (20 was ~7 deg too far left)
+    private static final double PRELOAD_AIM_OFFSET_DEG = 11;  // preload correction (20 was ~7 deg too far left)
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
     private static final double LAST_AIM_OFFSET_DEG = 5.0;      // last 4 shots (back at the shooting spot): ~5 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
@@ -106,6 +106,19 @@ public class AutoV5 extends LinearOpMode {
     /** Every launch speed in this Auto times this. 0.95 = 5% slower than the speed table (was 0.91, raised a bit after field testing). */
     private static final double LAUNCH_SCALE = 1.0; // 100% of FlywheelSpeedTable (measured speeds since 12/4; was 0.95)
     private double launchTps = LAUNCH_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
+    /**
+     * LONG RANGE (same as Aryan's TeleOp): past LONG_RANGE_IN the wheel dips more per ball, so there the launcher uses at
+     * least LONG_RANGE_KP, LONG_RANGE_SPEED_SCALE on the table speed, and a stronger dip boost (full power from 3% under
+     * target until within 0.8%). Back to normal below LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN.
+     */
+    private static final double LONG_RANGE_IN = 60.0, LONG_RANGE_HYSTERESIS_IN = 3.0;
+    private static final double LONG_RANGE_KP = 0.0050;
+    private static final double LONG_RANGE_SPEED_SCALE = 1.03;
+    private static final double LONG_RANGE_BOOST_BELOW = 0.03, LONG_RANGE_BOOST_EXIT = 0.008;
+    private static final double NORMAL_BOOST_BELOW = 0.05, NORMAL_BOOST_EXIT = 0.015; // Flywheel's own defaults
+    private boolean longRange = false;
+    /** Flywheel.KP when this Auto started: used outside long range. */
+    private double normalKp;
     /** Once set (after shot 9), the launcher holds this speed instead of following distance (NaN = follow distance). */
     private double lockedTps = Double.NaN;
     /** Pause before the last 4 shots so the robot and launcher settle. */
@@ -115,6 +128,7 @@ public class AutoV5 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        normalKp = Flywheel.KP;
         turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV5.start);
@@ -361,8 +375,14 @@ public class AutoV5 extends LinearOpMode {
         double h = pose.heading();
         double tx = pose.x() + TurretConstants.TURRET_FORWARD_IN * Math.cos(h) - TurretConstants.TURRET_LEFT_IN * Math.sin(h);
         double ty = pose.y() + TurretConstants.TURRET_FORWARD_IN * Math.sin(h) + TurretConstants.TURRET_LEFT_IN * Math.cos(h);
-        launchTps = !Double.isNaN(lockedTps) ? lockedTps
-                : LAUNCH_SCALE * FlywheelSpeedTable.velocityFor(Math.hypot(goal.x() - tx, goal.y() - ty));
+        double distance = Math.hypot(goal.x() - tx, goal.y() - ty);
+        if (!longRange && distance > LONG_RANGE_IN) longRange = true;
+        else if (longRange && distance < LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN) longRange = false;
+        Flywheel.KP = longRange ? Math.max(LONG_RANGE_KP, normalKp) : normalKp;
+        Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
+        Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
+        launchTps = !Double.isNaN(lockedTps) ? lockedTps // locked after shot 9 (already includes long range if it was on)
+                : LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 
         intake.setPower(intakeOn ? INTAKE_POWER : 0);
@@ -373,6 +393,10 @@ public class AutoV5 extends LinearOpMode {
     private void stopAll() {
         turret.stop();
         launcher.stopMotors();
+        // Flywheel's settings are static: put them back so TeleOp doesn't start with the long-range ones
+        Flywheel.KP = normalKp;
+        Flywheel.BOOST_BELOW_FRACTION = NORMAL_BOOST_BELOW;
+        Flywheel.BOOST_EXIT_FRACTION = NORMAL_BOOST_EXIT;
         intake.setPower(0);
         transfer.setPower(0);
         limelight.stop();
@@ -384,8 +408,8 @@ public class AutoV5 extends LinearOpMode {
         telemetry.addData("Aiming at", "%s cell (%.1f, %.1f)", goal.aimingTop() ? "TOP" : "BOTTOM", goal.x(), goal.y());
         telemetry.addData("Turret", "%.1f° -> %s", turret.angleDeg(),
                 Double.isNaN(turretTarget) ? "-" : String.format("%.1f°", turretTarget));
-        telemetry.addData("Launcher", "%.0f / %.0f ticks/s%s", launcher.getTicksPerSec(), launchTps,
-                launcher.isBoosting() ? "  BOOST" : "");
+        telemetry.addData("Launcher", "%.0f / %.0f ticks/s%s%s", launcher.getTicksPerSec(), launchTps,
+                launcher.isBoosting() ? "  BOOST" : "", longRange ? "  LONG RANGE" : "");
         telemetry.addData("Intake / transfer", "%s / %s", intakeOn ? "IN" : "off", feeding ? "FEEDING" : "down");
     }
 }

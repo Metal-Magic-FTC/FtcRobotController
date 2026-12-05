@@ -182,6 +182,21 @@ public class AryansTeleOpRed extends LinearOpMode {
     private static final double TRIM_STEP = 0.02;
     private double speedTrim = 1.0; // table is calibrated on the 1520 wall shot now (was 1.03)
     private double fixedTps = Double.NaN;
+    /**
+     * LONG RANGE: past LONG_RANGE_IN (auto speed only) later balls in a burst fell short - the wheel dipped to ~92%.
+     * There the launcher uses at least LONG_RANGE_KP (recovers harder between balls) and LONG_RANGE_SPEED_SCALE on the
+     * table speed. Drops back below LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN. Starting values: tune on the field.
+     */
+    private static final double LONG_RANGE_IN = 60.0, LONG_RANGE_HYSTERESIS_IN = 3.0;
+    private static final double LONG_RANGE_KP = 0.0050;          // was 0.0040 (the 12/4 data was taken at 0.0030)
+    private static final double LONG_RANGE_SPEED_SCALE = 1.03;   // +3% (was 1.02); 1.0 = table. Lower if the 1st ball goes long
+    /**
+     * Long-range DIP BOOST (Flywheel): full power as soon as the wheel is 3% under target (normal 5%), and stay there until
+     * it is back within 0.8% (normal 1.5%) - the next ball meets a faster wheel. Normal values restored below 57 in.
+     */
+    private static final double LONG_RANGE_BOOST_BELOW = 0.03, LONG_RANGE_BOOST_EXIT = 0.008;
+    private static final double NORMAL_BOOST_BELOW = 0.05, NORMAL_BOOST_EXIT = 0.015; // Flywheel's own defaults
+    private boolean longRange = false;
     /** Launcher kP options, cycled with gamepad1 dpad down. */
     private static final double[] KP_OPTIONS = {0.001, 0.00122, 0.0015, 0.00162, 0.0018, 0.002};
     private int kpIndex = 1; // starts at 0.00122 (tuned)
@@ -352,6 +367,9 @@ public class AryansTeleOpRed extends LinearOpMode {
 
         turret.stop();
         launcher.stopMotors();
+        // Flywheel's settings are static: put the normal boost back so the next OpMode doesn't inherit long range
+        Flywheel.BOOST_BELOW_FRACTION = NORMAL_BOOST_BELOW;
+        Flywheel.BOOST_EXIT_FRACTION = NORMAL_BOOST_EXIT;
         intake.setPower(0);
         transfer.setPower(0);
         limelight.stop();
@@ -390,7 +408,6 @@ public class AryansTeleOpRed extends LinearOpMode {
         boolean shooting = gamepad1.left_trigger > TRIGGER_DOWN;
         if (gamepad1.dpadUpWasPressed()) fullTransfer = !fullTransfer;
         if (gamepad1.dpadDownWasPressed()) kpIndex = (kpIndex + 1) % KP_OPTIONS.length;
-        Flywheel.KP = KP_OPTIONS[kpIndex];
         double feedPower = fullTransfer ? TRANSFER_FEED_FULL : TRANSFER_FEED_SLOW;
         double wheel = launcher.getTicksPerSec();
         if (shooting && !wasShooting) lowestWhileShootingTps = Double.NaN; // new burst
@@ -413,7 +430,14 @@ public class AryansTeleOpRed extends LinearOpMode {
         if (gamepad1.xWasPressed()) fixedTps = fixedTps == FIXED_X_TPS ? Double.NaN : FIXED_X_TPS;
         if (gamepad2.dpadUpWasPressed()) speedTrim += TRIM_STEP;
         if (gamepad2.dpadDownWasPressed()) speedTrim = Math.max(0.5, speedTrim - TRIM_STEP);
-        launchTargetTps = LAUNCH_SCALE * speedTrim
+        // LONG RANGE (auto speed only, past ~60 in): harder kP so the wheel recovers between balls, plus a small speed bump
+        if (Double.isNaN(shotDistanceIn) || !Double.isNaN(fixedTps)) longRange = false;
+        else if (!longRange && shotDistanceIn > LONG_RANGE_IN) longRange = true;
+        else if (longRange && shotDistanceIn < LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN) longRange = false;
+        Flywheel.KP = longRange ? Math.max(LONG_RANGE_KP, KP_OPTIONS[kpIndex]) : KP_OPTIONS[kpIndex];
+        Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
+        Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
+        launchTargetTps = LAUNCH_SCALE * speedTrim * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0)
                 * (Double.isNaN(fixedTps) ? FlywheelSpeedTable.velocityFor(shotDistanceIn) : fixedTps);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTargetTps)); // must run every loop
     }
@@ -426,7 +450,11 @@ public class AryansTeleOpRed extends LinearOpMode {
                 launcher.isBoosting() ? "BOOST" : atSpeed ? "READY" : "spinning up",
                 launchTargetTps, v, Double.isNaN(fixedTps) ? "AUTO from distance" : "FIXED - press again for auto");
         telemetry.addData("Speed trim (gp2 dpad U/D)", "x%.2f", speedTrim);
-        telemetry.addData("Launcher kP (gp1 dpad down)", "%.4f", Flywheel.KP);
+        telemetry.addData("Launcher kP (gp1 dpad down)", "%.4f%s", Flywheel.KP,
+                longRange ? String.format(java.util.Locale.US,
+                        "  LONG RANGE (> %.0f in): kP >= %.4f, speed x%.2f, boost below -%.0f%% until -%.1f%%",
+                        LONG_RANGE_IN, LONG_RANGE_KP, LONG_RANGE_SPEED_SCALE, 100 * LONG_RANGE_BOOST_BELOW,
+                        100 * LONG_RANGE_BOOST_EXIT) : "");
         telemetry.addData("Launcher RPM", "%.0f / %.0f   power %.2f   battery %.1f V", launcher.getRPM(),
                 Flywheel.ticksPerSecToRpm(launchTargetTps), launcher.lastPower(), launcher.batteryVoltage());
         telemetry.addData("Shot distance", Double.isNaN(shotDistanceIn) ? "not localized - using wall speed"

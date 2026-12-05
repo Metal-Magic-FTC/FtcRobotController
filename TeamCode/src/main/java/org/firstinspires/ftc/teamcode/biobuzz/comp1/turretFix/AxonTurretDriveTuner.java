@@ -98,7 +98,7 @@ public class AxonTurretDriveTuner extends LinearOpMode {
     // AUTO
     private int autoRun = 0;          // 0..3: (power 0, left) (power 0, right) (power 1, left) (power 1, right)
     private boolean autoRunning = false;
-    private double autoPhaseStart, autoStillFor, prevA, prevT, tIn;
+    private double autoPhaseStart, autoStillFor, autoStillRef = Double.NaN, prevA, prevT, tIn;
     private final double[][] autoSpeed = new double[2][2]; // [power][0 = left, 1 = right], deg/s
     private String autoStatus = "not run (gp1 START, robot still)";
 
@@ -199,6 +199,7 @@ public class AxonTurretDriveTuner extends LinearOpMode {
             autoRunning = false;
             autoPhaseStart = t;
             autoStillFor = 0;
+            autoStillRef = Double.NaN;
             autoStatus = "moving to the start spot";
         }
     }
@@ -333,8 +334,10 @@ public class AxonTurretDriveTuner extends LinearOpMode {
         if (!autoRunning) { // go to the start spot and wait until still
             target = start;
             turret.holdDeg(start);
-            boolean there = Math.abs(start - angle) < 3 && Math.abs(turret.velDeg()) < 5;
-            autoStillFor = there ? autoStillFor + dt : 0;
+            // Still = the angle stays within 0.75 deg (the speed reading is too noisy to tell "stopped").
+            boolean steady = !Double.isNaN(autoStillRef) && Math.abs(angle - autoStillRef) <= 0.75;
+            if (!steady) autoStillRef = angle;
+            autoStillFor = steady && Math.abs(start - angle) < 3 ? autoStillFor + dt : 0;
             if (autoStillFor >= 0.3 || t - autoPhaseStart > AUTO_GOTO_TIMEOUT) {
                 autoRunning = true;
                 autoPhaseStart = t;
@@ -368,6 +371,7 @@ public class AxonTurretDriveTuner extends LinearOpMode {
             autoRunning = false;
             autoPhaseStart = t;
             autoStillFor = 0;
+            autoStillRef = Double.NaN;
             if (autoRun == 4) finishAuto();
             return;
         }
@@ -479,8 +483,9 @@ public class AxonTurretDriveTuner extends LinearOpMode {
             default: modeText = "HOLD (triggers turn it)"; break;
         }
         telemetry.addData("Mode", modeText);
-        telemetry.addData("Turret", "%+.1f° -> %+.1f°  err %+.2f°  %+.0f°/s  power %+.2f  robot %+.0f°/s",
-                angle, target, target - angle, turret.velDeg(), turret.power(), turret.robotOmegaDeg());
+        telemetry.addData("Turret", "%+.1f° -> %+.1f°  err %+.2f°  %+.0f°/s  power %+.2f  robot %+.0f°/s  %.3f V  glitches %d",
+                angle, target, target - angle, turret.velDeg(), turret.power(), turret.robotOmegaDeg(), turret.volts(),
+                turret.glitchCount());
 
         telemetry.addLine("--- RESULTS (reset on every gain change) ---");
         telemetry.addData("LOCK turning", turning.text(true));
