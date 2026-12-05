@@ -43,8 +43,8 @@ public class PathsV6 {
     private final Pose p5End = P.of(24, 46.5, 180);
 
 
-    // Path 6 end: past the wall FLOWER's face, so it is driven until stalled
-    private final Pose p6End = P.of(7, 46.5, 180);
+    // Path 6 end: 2 in further from the wall FLOWER than before (was x = 7, which rammed into it)
+    private final Pose p6End = P.of(9, 46.5, 180);
 
     // Park: path 7's end (47, 130) -> park (end from "yeehw.pp (2).json"). Two control points keep the robot to the LEFT
     // (x <= ~33) so it clears the red HIVE's metal frame, which starts around x = 47, y = 52..92 (manual 9-8).
