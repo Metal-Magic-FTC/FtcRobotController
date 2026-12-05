@@ -133,7 +133,12 @@ public class AutoV5 extends LinearOpMode {
     private double teleOpKp;
     /** First two shooting spots (preloads + FLOWER 1): a touch faster, the 4th ball was hitting the rim. */
     private static final double EARLY_SHOTS_SPEED_SCALE = 1.05; // FLOWER 1 shots only: 5% faster
-    private static final double PRELOAD_SPEED_SCALE = 1.065;    // preloads from the start: 6.5% faster (was 2.5%)
+    private static final double PRELOAD_SPEED_SCALE = 1.03;     // preloads from the start: 3% faster than normal
+    /** Path 5 (corner -> shooting spot): intake paused this long at the start of the drive, then back on. */
+    private static final double PATH5_INTAKE_PAUSE_SEC = 0.5;
+    /** The intake is off until this time (intakeClock seconds); NaN = no pause. */
+    private double intakePausedUntil = Double.NaN;
+    private final ElapsedTime intakeClock = new ElapsedTime();
     private static final double LAST_SHOTS_SPEED_SCALE = 1.025; // last 4 (back at the shooting spot): 2.5% faster
     /** Extra speed multiplier while set (1.0 = none). */
     private double speedBoost = 1.0;
@@ -236,6 +241,7 @@ public class AutoV5 extends LinearOpMode {
         holdFor(CORNER_INTAKE_SEC, "10. Intaking in corner");
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
         speedBoost = LAST_SHOTS_SPEED_SCALE;                             // and spun up to the faster speed
+        intakePausedUntil = intakeClock.seconds() + PATH5_INTAKE_PAUSE_SEC; // intake off briefly, then back on
         runPath(path5, "11. Path 5 -> back to the shooting spot");       // 11.
         holdFor(LAST_SHOT_PAUSE_SEC, "12. Settling before the last shots");
         shoot("12. Shooting from the shooting spot");                    // 12.
@@ -417,7 +423,8 @@ public class AutoV5 extends LinearOpMode {
         launchTps = speedBoost * LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 
-        intake.setPower(intakeOn ? INTAKE_POWER : 0);
+        boolean intakePaused = !Double.isNaN(intakePausedUntil) && intakeClock.seconds() < intakePausedUntil;
+        intake.setPower(intakeOn && !intakePaused ? INTAKE_POWER : 0);
         transfer.setPower(feeding ? feedPower : TRANSFER_DOWN_POWER);
         addTelemetry(pose);
     }

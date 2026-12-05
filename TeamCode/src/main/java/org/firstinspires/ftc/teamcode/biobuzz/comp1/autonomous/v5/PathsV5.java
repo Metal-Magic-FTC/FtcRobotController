@@ -38,10 +38,10 @@ public class PathsV5 {
     private final Pose p3Control = P.of(31.753651193615646, 49.04438180394235, 0);
     private final Pose p3End = P.of(43.55600787593538, 14.755595961245977, 180);
 
-    // Path 4: shooting spot -> corner, intaking the last balls on the way. From "yeehw.pp (3).json": along the
-    // audience wall, heading 180 the whole way
+    // Path 4: shooting spot -> corner, intaking the last balls on the way. From "yeehw.pp (4).json": along the
+    // audience wall, heading 180 the whole way (end moved from x 7.74 to 11.21)
     private final Pose p4Control = P.of(41.476549378554026, 4.775367375574479, 0);
-    private final Pose p4End = P.of(7.742178796806265, 5.6979698672111825, 180);
+    private final Pose p4End = P.of(11.212752873948828, 5.779273285826274, 180);
 
     // Path 5: corner -> back to the shooting spot (path 3's end), the same curve as path 4 driven backwards
 
@@ -76,10 +76,10 @@ public class PathsV5 {
         return Paths.curve(p3End, p4Control, p4End).constant(p4End);
     }
 
-    // path4 split at t = 0.719 (robot at ~(24.2, 6.0), where it reaches the corner balls), same curve exactly
-    private final Pose p4SplitControlA = P.of(42.0607, 7.5788, 0);
-    private final Pose p4Split = P.of(24.1964, 6.0399, 180);
-    private final Pose p4SplitControlB = P.of(17.2182, 5.4388, 0);
+    // path4 split at t = 0.758 (robot at ~(24.2, 5.9), where it reaches the corner balls), same curve exactly
+    private final Pose p4SplitControlA = P.of(41.9796, 7.1896, 0);
+    private final Pose p4Split = P.of(24.2052, 5.9363, 180);
+    private final Pose p4SplitControlB = P.of(18.5336, 5.5364, 0);
 
     /** First part of path 4: shooting spot -> just before the corner balls. */
     public Path path4Approach() {
