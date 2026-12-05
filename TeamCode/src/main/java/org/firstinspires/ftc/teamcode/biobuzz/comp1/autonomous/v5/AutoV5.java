@@ -104,7 +104,7 @@ public class AutoV5 extends LinearOpMode {
     /** Final path: hold the turret at 0 (front) for TeleOp instead of aiming. */
     private boolean turretToFront = false;
     /** Every launch speed in this Auto times this. 0.95 = 5% slower than the speed table (was 0.91, raised a bit after field testing). */
-    private static final double LAUNCH_SCALE = 0.95; // was 0.91
+    private static final double LAUNCH_SCALE = 1.0; // 100% of FlywheelSpeedTable (measured speeds since 12/4; was 0.95)
     private double launchTps = LAUNCH_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
     /** Once set (after shot 9), the launcher holds this speed instead of following distance (NaN = follow distance). */
     private double lockedTps = Double.NaN;
