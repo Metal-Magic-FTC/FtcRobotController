@@ -76,7 +76,7 @@ public class AutoV5 extends LinearOpMode {
 
     // ======================= MECHANISMS (same as the TeleOp) =======================
     private static final double INTAKE_POWER = 1.0;          // + = in
-    private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
+    private static final double TRANSFER_FEED_POWER = -0.7;  // - = up into the launcher (was -0.8)
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = -5.0; // preloads (shot in front of FLOWER 1): ~5 deg too far left
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
@@ -113,7 +113,7 @@ public class AutoV5 extends LinearOpMode {
      */
     private static final double LONG_RANGE_IN = 60.0, LONG_RANGE_HYSTERESIS_IN = 3.0;
     private static final double LONG_RANGE_KP = 0.0050;
-    private static final double LONG_RANGE_SPEED_SCALE = 1.03;
+    private static final double LONG_RANGE_SPEED_SCALE = 1.00; //1.03;
     private static final double LONG_RANGE_BOOST_BELOW = 0.03, LONG_RANGE_BOOST_EXIT = 0.008;
     private static final double NORMAL_BOOST_BELOW = 0.05, NORMAL_BOOST_EXIT = 0.015; // Flywheel's own defaults
     private boolean longRange = false;
@@ -121,6 +121,10 @@ public class AutoV5 extends LinearOpMode {
     private double normalKp;
     /** Once set (after shot 9), the launcher holds this speed instead of following distance (NaN = follow distance). */
     private double lockedTps = Double.NaN;
+    /** First two shooting spots (preloads + FLOWER 1): a touch faster, the 4th ball was hitting the rim. */
+    private static final double EARLY_SHOTS_SPEED_SCALE = 1.03;
+    /** Extra speed multiplier while set (1.0 = none). */
+    private double speedBoost = 1.0;
     /** Pause before the last 4 shots so the robot and launcher settle. */
     private static final double LAST_SHOT_PAUSE_SEC = 0.25;
     private double turretTarget = Double.NaN;
@@ -178,6 +182,7 @@ public class AutoV5 extends LinearOpMode {
         waitForRedHive();                                                // 1. wait for the tip
         limelight.stop();
 
+        speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // set before path 1 so it is up to speed on arrival
         runPath(path1, "2. Path 1 -> in front of far wall FLOWER");       // 2. (turret aims + launcher spins on the way)
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         shoot("3. Shooting preloads (before driving into the FLOWER)");  // 3.
@@ -190,6 +195,7 @@ public class AutoV5 extends LinearOpMode {
         aimOffsetDeg = FLOWER1_AIM_OFFSET_DEG;
         intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4+5. Intaking + shooting at FLOWER");
         aimOffsetDeg = 0;
+        speedBoost = 1.0;                                                // back to normal for the rest
 
         // Ends 1 in further into the FLOWER; if it is already up against it, stop pushing there (no 6 s timeout)
         runPathUntilStalled(path2, "6. Path 2 -> red wall FLOWER", 1.0); // 6.
@@ -383,7 +389,7 @@ public class AutoV5 extends LinearOpMode {
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
         launchTps = !Double.isNaN(lockedTps) ? lockedTps // locked after shot 9 (already includes long range if it was on)
-                : LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
+                : speedBoost * LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 
         intake.setPower(intakeOn ? INTAKE_POWER : 0);
