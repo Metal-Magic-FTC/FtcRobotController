@@ -71,12 +71,19 @@ public class AutoV5 extends LinearOpMode {
     private static final double STALL_SEC = 0.25;
     private static final double STALL_MIN_SEC = 0.5;
     private static final double INTO_FLOWER_SPEED = 0.4;
+    /** Path 4 (to the corner, intaking): slower so the robot doesn't knock the balls away (fraction of top speed). */
+    private static final double CORNER_PATH_SPEED = 0.6;
+    /** ...and slower again from ~(24.2, 6.0) on, through the corner balls. */
+    private static final double CORNER_INTAKE_PATH_SPEED = 0.35;
     /** Give up on a path after this long so a stuck robot still runs the rest of the auto. */
     private static final double PATH_TIMEOUT_SEC = 6.0;
 
     // ======================= MECHANISMS (same as the TeleOp) =======================
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher (same as AutoV6)
+    private static final double PRELOAD_FEED_POWER = -0.75;  // preload shots only: a bit slower
+    /** Transfer power while feeding right now (TRANSFER_FEED_POWER except for the preloads). */
+    private double feedPower = TRANSFER_FEED_POWER;
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = 11.0; // preloads, shot from the START spot again (11 = last tuned
                                                                 // start-spot value; -7 was for the FLOWER 1 spot)
@@ -125,7 +132,9 @@ public class AutoV5 extends LinearOpMode {
     /** Flywheel.KP before this Auto changed it: put back at the end so TeleOp gets its own value. */
     private double teleOpKp;
     /** First two shooting spots (preloads + FLOWER 1): a touch faster, the 4th ball was hitting the rim. */
-    private static final double EARLY_SHOTS_SPEED_SCALE = 1.05; // FLOWER 1 shots only: 5% faster (preloads: normal)
+    private static final double EARLY_SHOTS_SPEED_SCALE = 1.05; // FLOWER 1 shots only: 5% faster
+    private static final double PRELOAD_SPEED_SCALE = 1.065;    // preloads from the start: 6.5% faster (was 2.5%)
+    private static final double LAST_SHOTS_SPEED_SCALE = 1.025; // last 4 (back at the shooting spot): 2.5% faster
     /** Extra speed multiplier while set (1.0 = none). */
     private double speedBoost = 1.0;
     /** Pause before the last 4 shots so the robot and launcher settle. */
@@ -163,7 +172,8 @@ public class AutoV5 extends LinearOpMode {
         // Build the paths during INIT so START is instant
         PathsV5 paths = new PathsV5();
         Path path1 = paths.path1(), intoFlower = paths.intoFlower(), path2 = paths.path2(), path3 = paths.path3(),
-                path4 = paths.path4(), path5 = paths.path5(), park = paths.park();
+                path4Approach = paths.path4Approach(), path4Intake = paths.path4Intake(),
+                path5 = paths.path5(), park = paths.park();
 
         // INIT: odometry only (nothing moves). Check the start pose on telemetry.
         while (opModeInInit()) {
@@ -193,10 +203,13 @@ public class AutoV5 extends LinearOpMode {
         limelight.stop();
 
         // 2. Shoot the preloads from the START spot, but never sooner than MIN_TIME_TO_FIRST_SHOT_SEC after START
+        speedBoost = PRELOAD_SPEED_SCALE;
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         holdFor(Math.max(PRELOAD_PAUSE_SEC, MIN_TIME_TO_FIRST_SHOT_SEC - sinceStart.seconds()),
                 "2. Spinning up / aiming before the preloads");
+        feedPower = PRELOAD_FEED_POWER;
         shoot("2. Shooting preloads from the start");                    // 2.
+        feedPower = TRANSFER_FEED_POWER;
         aimOffsetDeg = 0;
 
         speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // FLOWER 1 shots 5% faster (up to speed on arrival)
@@ -218,13 +231,16 @@ public class AutoV5 extends LinearOpMode {
         shoot("9. Shooting");                                            // 9.
 
         flowerServo.setPosition(RAMP_UP);                                // ramp UP before the corner run
-        runPath(path4, "10. Path 4 -> corner (intaking)");               // 10.
+        runPath(path4Approach, "10. Path 4 -> toward the corner balls", CORNER_PATH_SPEED);       // 10.
+        runPath(path4Intake, "10. Path 4 -> through the corner balls (slow)", CORNER_INTAKE_PATH_SPEED);
         holdFor(CORNER_INTAKE_SEC, "10. Intaking in corner");
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
+        speedBoost = LAST_SHOTS_SPEED_SCALE;                             // and spun up to the faster speed
         runPath(path5, "11. Path 5 -> back to the shooting spot");       // 11.
         holdFor(LAST_SHOT_PAUSE_SEC, "12. Settling before the last shots");
         shoot("12. Shooting from the shooting spot");                    // 12.
         aimOffsetDeg = 0;
+        speedBoost = 1.0;
 
         turretToFront = true;                                            // 13. (intake stays on the whole match)                                            // turret to 0 (front) for TeleOp
         runPath(park, "13. Park");
@@ -402,7 +418,7 @@ public class AutoV5 extends LinearOpMode {
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 
         intake.setPower(intakeOn ? INTAKE_POWER : 0);
-        transfer.setPower(feeding ? TRANSFER_FEED_POWER : TRANSFER_DOWN_POWER);
+        transfer.setPower(feeding ? feedPower : TRANSFER_DOWN_POWER);
         addTelemetry(pose);
     }
 
