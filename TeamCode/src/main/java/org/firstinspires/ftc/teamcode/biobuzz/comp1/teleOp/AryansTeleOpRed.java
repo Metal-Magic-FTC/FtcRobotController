@@ -177,7 +177,7 @@ public class AryansTeleOpRed extends LinearOpMode {
      * Every launch speed in this TeleOp (table AND fixed B/A/X) times this. 1.0 since 12/4: FlywheelSpeedTable now holds
      * the measured speeds themselves (was 0.91 on the old physics table: shots overshot).
      */
-    private static final double LAUNCH_SCALE = 1.0;
+    private static final double LAUNCH_SCALE = 0.96; // 4% slower everywhere (was 1.0)
     /** Live speed trim on gamepad2 dpad up/down, applied to EVERY launcher speed (auto and presets). */
     private static final double TRIM_STEP = 0.02;
     private double speedTrim = 1.0; // table is calibrated on the 1520 wall shot now (was 1.03)
