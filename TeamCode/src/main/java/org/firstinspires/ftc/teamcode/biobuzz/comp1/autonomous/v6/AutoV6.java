@@ -49,7 +49,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  *      Red) takes "front" at INIT once the Axon is awake - wait for "TURRET ZERO: zeroed" on telemetry.
  *   3. 4 preloads loaded. Nothing moves until START.
  */
-@Autonomous(name = "BioBuzz Auto V5 (full)", group = "BioBuzz")
+@Autonomous(name = "BioBuzz Auto V6 (NIGGER NIHAL)", group = "BioBuzz")
 public class AutoV6 extends LinearOpMode {
 
     // ======================= TIMING (tune) =======================
