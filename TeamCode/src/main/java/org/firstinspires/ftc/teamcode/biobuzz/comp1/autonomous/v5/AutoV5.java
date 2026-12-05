@@ -78,7 +78,7 @@ public class AutoV5 extends LinearOpMode {
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
-    private static final double PRELOAD_AIM_OFFSET_DEG = 0.0; // preloads are now shot in front of FLOWER 1, not at the start (was 11)
+    private static final double PRELOAD_AIM_OFFSET_DEG = -5.0; // preloads (shot in front of FLOWER 1): ~5 deg too far left
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
     private static final double LAST_AIM_OFFSET_DEG = 5.0;      // last 4 shots (back at the shooting spot): ~5 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
