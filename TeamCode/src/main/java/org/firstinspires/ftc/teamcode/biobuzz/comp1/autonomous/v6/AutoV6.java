@@ -79,8 +79,21 @@ public class AutoV6 extends LinearOpMode {
     /** Final path: hold the turret at 0 (front) for TeleOp instead of aiming. */
     private boolean turretToFront = false;
     /** Every launch speed in this Auto times this. 0.95 = 5% slower than the speed table (was 0.91, raised a bit after field testing). */
-    private static final double LAUNCH_SCALE = 0.95; // was 0.91
+    private static final double LAUNCH_SCALE = 1.0; // same as V5: 100% of FlywheelSpeedTable
     private double launchTps = LAUNCH_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
+    /**
+     * LONG RANGE (same as V5 / Aryan's TeleOp): past LONG_RANGE_IN the wheel dips more per ball, so there the launcher uses
+     * at least LONG_RANGE_KP, LONG_RANGE_SPEED_SCALE on the table speed, and a stronger dip boost.
+     * Back to normal below LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN.
+     */
+    private static final double LONG_RANGE_IN = 60.0, LONG_RANGE_HYSTERESIS_IN = 3.0;
+    private static final double LONG_RANGE_KP = 0.0050;
+    private static final double LONG_RANGE_SPEED_SCALE = 1.03;
+    private static final double LONG_RANGE_BOOST_BELOW = 0.03, LONG_RANGE_BOOST_EXIT = 0.008;
+    private static final double NORMAL_BOOST_BELOW = 0.05, NORMAL_BOOST_EXIT = 0.015; // Flywheel's own defaults
+    private boolean longRange = false;
+    /** Flywheel.KP when this Auto started: used outside long range. */
+    private double normalKp;
     /** Once set (after shot 9), the launcher holds this speed instead of following distance (NaN = follow distance). */
     private double lockedTps = Double.NaN;
     /** Pause before the last 4 shots so the robot and launcher settle. */
@@ -90,6 +103,7 @@ public class AutoV6 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        normalKp = Flywheel.KP;
         turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV6.start);
@@ -154,9 +168,12 @@ public class AutoV6 extends LinearOpMode {
         shoot("3. Shooting at GARDEN spot");
         aimOffsetDeg = 0;
 
-        // 4. Path 3 -> FLOWER (47, 130), intake
-        runPathUntilStalled(path3, "4. Path 3 -> FLOWER");
-        holdFor(FLOWER_INTAKE_SEC, "4. Intaking from FLOWER");
+        // 4. Path 3 -> INTO the FLOWER (47, 130) slowly, like V5's first FLOWER: stop pushing once it's touching,
+        //    then intake AND shoot together (balls go straight through to the launcher)
+        runPathUntilStalled(path3, "4. Path 3 -> into the FLOWER (slow)", INTO_FLOWER_SPEED);
+        aimOffsetDeg = FLOWER1_AIM_OFFSET_DEG;
+        intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4. Intaking + shooting at FLOWER");
+        aimOffsetDeg = 0;
 
         // 5. Path 4 -> back to the GARDEN shooting spot, shoot
         runPath(path4, "5. Path 4 -> GARDEN shooting spot");
@@ -167,8 +184,9 @@ public class AutoV6 extends LinearOpMode {
         // 6. Path 5 -> corner, then path 6 -> into the wall, intaking the whole way
         flowerServo.setPosition(RAMP_UP);                                // ramp UP before the corner run
         runPath(path5, "6. Path 5 -> corner (intaking)");
-        runPathUntilStalled(path6, "6. Path 6 -> into the wall (intaking)");
-        holdFor(CORNER_INTAKE_SEC, "6. Intaking in corner");
+        // Path 6 ends against the wall FLOWER: like V5's red wall FLOWER, stop pushing once stalled, then intake there
+        runPathUntilStalled(path6, "6. Path 6 -> into the wall FLOWER");
+        holdFor(FLOWER_INTAKE_SEC, "6. Intaking from wall FLOWER");
 
         // 7. Path 7 -> back to (47, 130), shoot the last balls
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
@@ -349,8 +367,14 @@ public class AutoV6 extends LinearOpMode {
         double h = pose.heading();
         double tx = pose.x() + TurretConstants.TURRET_FORWARD_IN * Math.cos(h) - TurretConstants.TURRET_LEFT_IN * Math.sin(h);
         double ty = pose.y() + TurretConstants.TURRET_FORWARD_IN * Math.sin(h) + TurretConstants.TURRET_LEFT_IN * Math.cos(h);
+        double distance = Math.hypot(goal.x() - tx, goal.y() - ty);
+        if (!longRange && distance > LONG_RANGE_IN) longRange = true;
+        else if (longRange && distance < LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN) longRange = false;
+        Flywheel.KP = longRange ? Math.max(LONG_RANGE_KP, normalKp) : normalKp;
+        Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
+        Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
         launchTps = !Double.isNaN(lockedTps) ? lockedTps
-                : LAUNCH_SCALE * FlywheelSpeedTable.velocityFor(Math.hypot(goal.x() - tx, goal.y() - ty));
+                : LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 
         intake.setPower(intakeOn ? INTAKE_POWER : 0);
@@ -361,6 +385,10 @@ public class AutoV6 extends LinearOpMode {
     private void stopAll() {
         turret.stop();
         launcher.stopMotors();
+        // Flywheel's settings are static: put them back so TeleOp doesn't start with the long-range ones
+        Flywheel.KP = normalKp;
+        Flywheel.BOOST_BELOW_FRACTION = NORMAL_BOOST_BELOW;
+        Flywheel.BOOST_EXIT_FRACTION = NORMAL_BOOST_EXIT;
         intake.setPower(0);
         transfer.setPower(0);
         limelight.stop();
@@ -372,8 +400,8 @@ public class AutoV6 extends LinearOpMode {
         telemetry.addData("Aiming at", "%s cell (%.1f, %.1f)", goal.aimingTop() ? "TOP" : "BOTTOM", goal.x(), goal.y());
         telemetry.addData("Turret", "%.1f° -> %s", turret.angleDeg(),
                 Double.isNaN(turretTarget) ? "-" : String.format("%.1f°", turretTarget));
-        telemetry.addData("Launcher", "%.0f / %.0f ticks/s%s", launcher.getTicksPerSec(), launchTps,
-                launcher.isBoosting() ? "  BOOST" : "");
+        telemetry.addData("Launcher", "%.0f / %.0f ticks/s%s%s", launcher.getTicksPerSec(), launchTps,
+                launcher.isBoosting() ? "  BOOST" : "", longRange ? "  LONG RANGE" : "");
         telemetry.addData("Intake / transfer", "%s / %s", intakeOn ? "IN" : "off", feeding ? "FEEDING" : "down");
     }
 }
