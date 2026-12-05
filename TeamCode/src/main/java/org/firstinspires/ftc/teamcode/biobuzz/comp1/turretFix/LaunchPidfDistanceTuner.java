@@ -67,7 +67,7 @@ import java.util.Locale;
 public class LaunchPidfDistanceTuner extends LinearOpMode {
 
     // ======================= STEPS / LIMITS =======================
-    private static final double VELOCITY_STEP_TPS = 50;
+    private static final double VELOCITY_STEP_TPS = 10;
     private static final double MIN_TPS = 0, MAX_TPS = 2600;
     private static final double TRANSFER_STEP = 0.05;
     private static final double I_MAX_POWER = 0.2;          // integral can add at most this much power
