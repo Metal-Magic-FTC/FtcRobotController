@@ -123,8 +123,10 @@ public class AutoV5 extends LinearOpMode {
     private double normalKp;
     /** Flywheel.KP before this Auto changed it: put back at the end so TeleOp gets its own value. */
     private double teleOpKp;
-    /** Launcher kP in this Auto = the shared Flywheel.KP times this (and LONG_RANGE_KP times this). */
-    private static final double AUTO_KP_SCALE = 0.9;
+    /** Launcher kP in this Auto (outside long range). TeleOp keeps its own (Flywheel.KP). */
+    private static final double AUTO_KP = 0.0015;
+    /** Long-range kP in this Auto (was LONG_RANGE_KP 0.005 x 0.9). */
+    private static final double AUTO_LONG_RANGE_KP = 0.0045;
     /** First two shooting spots (preloads + FLOWER 1): a touch faster, the 4th ball was hitting the rim. */
     private static final double EARLY_SHOTS_SPEED_SCALE = 1.03;
     /** Extra speed multiplier while set (1.0 = none). */
@@ -139,7 +141,7 @@ public class AutoV5 extends LinearOpMode {
     @Override
     public void runOpMode() {
         teleOpKp = Flywheel.KP;
-        normalKp = AUTO_KP_SCALE * Flywheel.KP; // 10% lower in Auto
+        normalKp = AUTO_KP;
         turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV5.start);
@@ -390,7 +392,7 @@ public class AutoV5 extends LinearOpMode {
         double distance = Math.hypot(goal.x() - tx, goal.y() - ty);
         if (!longRange && distance > LONG_RANGE_IN) longRange = true;
         else if (longRange && distance < LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN) longRange = false;
-        Flywheel.KP = longRange ? Math.max(AUTO_KP_SCALE * LONG_RANGE_KP, normalKp) : normalKp;
+        Flywheel.KP = longRange ? Math.max(AUTO_LONG_RANGE_KP, normalKp) : normalKp;
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
         launchTps = speedBoost * LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
