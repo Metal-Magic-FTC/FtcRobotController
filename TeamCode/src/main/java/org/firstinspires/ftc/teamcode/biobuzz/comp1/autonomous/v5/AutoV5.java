@@ -29,8 +29,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  * the TeleOp), turret aiming at the red HIVE cell on the robot's half of the field (odometry).
  *
  *   1. Ramp down, wait for the red HIVE to tip (Limelight sees a red tag)
- *   2. Shoot the 4 preloads
- *   3. Path 1 -> lined up in front of the far wall FLOWER, then straight INTO the FLOWER (slower)
+ *   2. Path 1 -> lined up in front of the far wall FLOWER
+ *   3. Shoot the 4 preloads there, then straight INTO the FLOWER (slower)
  *   4+5. Intake from the FLOWER while SHOOTING (the transfer feeds the launcher the whole time, it does not wait
  *        for all 4 balls)
  *   6. Path 2 -> red wall FLOWER
@@ -78,7 +78,7 @@ public class AutoV5 extends LinearOpMode {
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
-    private static final double PRELOAD_AIM_OFFSET_DEG = 11;  // preload correction (20 was ~7 deg too far left)
+    private static final double PRELOAD_AIM_OFFSET_DEG = 0.0; // preloads are now shot in front of FLOWER 1, not at the start (was 11)
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
     private static final double LAST_AIM_OFFSET_DEG = 5.0;      // last 4 shots (back at the shooting spot): ~5 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
@@ -177,11 +177,12 @@ public class AutoV5 extends LinearOpMode {
 
         waitForRedHive();                                                // 1. wait for the tip
         limelight.stop();
+
+        runPath(path1, "2. Path 1 -> in front of far wall FLOWER");       // 2. (turret aims + launcher spins on the way)
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
-        shoot("2. Shooting preloads");                                   // 2.
+        shoot("3. Shooting preloads (before driving into the FLOWER)");  // 3.
         aimOffsetDeg = 0;
 
-        runPath(path1, "3. Path 1 -> in front of far wall FLOWER");       // 3.
         // The end of this path is ~2 in INSIDE the FLOWER, so the robot can never reach it. Stop as soon as the robot
         // stops moving (it's touching the FLOWER) and hold THAT spot - otherwise the follower keeps ramming forward
         // the whole time it intakes and shoots (the "pow pow pow"), which also drags the battery and launcher down.
