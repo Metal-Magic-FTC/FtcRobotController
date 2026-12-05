@@ -29,8 +29,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  * the TeleOp), turret aiming at the red HIVE cell on the robot's half of the field (odometry).
  *
  *   1. Ramp down, wait for the red HIVE to tip (Limelight sees a red tag)
- *   2. Path 1 -> lined up in front of the far wall FLOWER
- *   3. Shoot the 4 preloads there, then straight INTO the FLOWER (slower)
+ *   2. Shoot the 4 preloads from the start spot (at least 2.5 s after START)
+ *   3. Path 1 -> lined up in front of the far wall FLOWER, then straight INTO the FLOWER (slower)
  *   4+5. Intake from the FLOWER while SHOOTING (the transfer feeds the launcher the whole time, it does not wait
  *        for all 4 balls)
  *   6. Path 2 -> red wall FLOWER
@@ -76,9 +76,10 @@ public class AutoV5 extends LinearOpMode {
 
     // ======================= MECHANISMS (same as the TeleOp) =======================
     private static final double INTAKE_POWER = 1.0;          // + = in
-    private static final double TRANSFER_FEED_POWER = -0.75; // - = up into the launcher (was -0.8)
+    private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher (same as AutoV6)
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
-    private static final double PRELOAD_AIM_OFFSET_DEG = -7.0; // preloads (shot in front of FLOWER 1): ~5 deg too far left
+    private static final double PRELOAD_AIM_OFFSET_DEG = 11.0; // preloads, shot from the START spot again (11 = last tuned
+                                                                // start-spot value; -7 was for the FLOWER 1 spot)
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
     private static final double LAST_AIM_OFFSET_DEG = 5.0;      // last 4 shots (back at the shooting spot): ~5 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
@@ -115,7 +116,7 @@ public class AutoV5 extends LinearOpMode {
      */
     private static final double LONG_RANGE_IN = 60.0, LONG_RANGE_HYSTERESIS_IN = 3.0;
     private static final double LONG_RANGE_KP = 0.0050;
-    private static final double LONG_RANGE_SPEED_SCALE = 1.00; //1.03;
+    private static final double LONG_RANGE_SPEED_SCALE = 1.03; // same as AutoV6
     private static final double LONG_RANGE_BOOST_BELOW = 0.03, LONG_RANGE_BOOST_EXIT = 0.008;
     private static final double NORMAL_BOOST_BELOW = 0.05, NORMAL_BOOST_EXIT = 0.015; // Flywheel's own defaults
     private boolean longRange = false;
@@ -123,25 +124,23 @@ public class AutoV5 extends LinearOpMode {
     private double normalKp;
     /** Flywheel.KP before this Auto changed it: put back at the end so TeleOp gets its own value. */
     private double teleOpKp;
-    /** Launcher kP in this Auto (outside long range). TeleOp keeps its own (Flywheel.KP). */
-    private static final double AUTO_KP = 0.0015;
-    /** Long-range kP in this Auto (was LONG_RANGE_KP 0.005 x 0.9). */
-    private static final double AUTO_LONG_RANGE_KP = 0.0045;
     /** First two shooting spots (preloads + FLOWER 1): a touch faster, the 4th ball was hitting the rim. */
-    private static final double EARLY_SHOTS_SPEED_SCALE = 1.03;
+    private static final double EARLY_SHOTS_SPEED_SCALE = 1.03; // preloads + FLOWER 1: 3% faster than AutoV6's speeds
     /** Extra speed multiplier while set (1.0 = none). */
     private double speedBoost = 1.0;
     /** Pause before the last 4 shots so the robot and launcher settle. */
     private static final double LAST_SHOT_PAUSE_SEC = 0.25;
     /** Pause before the preload shots (after path 1) so the robot and launcher settle. */
     private static final double PRELOAD_PAUSE_SEC = 0.5;
+    /** The preloads are never shot sooner than this after START (launcher and turret ready, robot settled). */
+    private static final double MIN_TIME_TO_FIRST_SHOT_SEC = 2.5;
     private double turretTarget = Double.NaN;
     private String step = "init";
 
     @Override
     public void runOpMode() {
         teleOpKp = Flywheel.KP;
-        normalKp = AUTO_KP;
+        normalKp = Flywheel.KP; // same as AutoV6: the shared launcher kP (0.00122)
         turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV5.start);
@@ -186,18 +185,22 @@ public class AutoV5 extends LinearOpMode {
         // START: everything on
         mechanismsOn = true;
         started = true;
+        ElapsedTime sinceStart = new ElapsedTime();
+        speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // preloads + FLOWER 1: a touch faster
         flowerServo.setPosition(RAMP_DOWN);                              // 1. ramp down right away
         intakeOn = true;
 
         waitForRedHive();                                                // 1. wait for the tip
         limelight.stop();
 
-        speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // set before path 1 so it is up to speed on arrival
-        runPath(path1, "2. Path 1 -> in front of far wall FLOWER");       // 2. (turret aims + launcher spins on the way)
+        // 2. Shoot the preloads from the START spot, but never sooner than MIN_TIME_TO_FIRST_SHOT_SEC after START
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
-        holdFor(PRELOAD_PAUSE_SEC, "3. Settling before the preloads");
-        shoot("3. Shooting preloads (before driving into the FLOWER)");  // 3.
+        holdFor(Math.max(PRELOAD_PAUSE_SEC, MIN_TIME_TO_FIRST_SHOT_SEC - sinceStart.seconds()),
+                "2. Spinning up / aiming before the preloads");
+        shoot("2. Shooting preloads from the start");                    // 2.
         aimOffsetDeg = 0;
+
+        runPath(path1, "3. Path 1 -> in front of far wall FLOWER");       // 3.
 
         // The end of this path is ~2 in INSIDE the FLOWER, so the robot can never reach it. Stop as soon as the robot
         // stops moving (it's touching the FLOWER) and hold THAT spot - otherwise the follower keeps ramming forward
@@ -392,7 +395,7 @@ public class AutoV5 extends LinearOpMode {
         double distance = Math.hypot(goal.x() - tx, goal.y() - ty);
         if (!longRange && distance > LONG_RANGE_IN) longRange = true;
         else if (longRange && distance < LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN) longRange = false;
-        Flywheel.KP = longRange ? Math.max(AUTO_LONG_RANGE_KP, normalKp) : normalKp;
+        Flywheel.KP = longRange ? Math.max(LONG_RANGE_KP, normalKp) : normalKp; // same as AutoV6
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
         launchTps = speedBoost * LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
