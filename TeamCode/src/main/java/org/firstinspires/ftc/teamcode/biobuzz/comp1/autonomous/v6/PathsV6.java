@@ -21,12 +21,12 @@ public class PathsV6 {
     private final Pose p1End = P.of(5, 10.5, 270);
 
     // Path 2: GARDEN -> shooting spot 2. Up the left side, across the gap between the red HIVE (frame to y ~92) and
-    // the FLOWER (face at y ~137) at y ~112, then up into spot 2 from below. Robot edges clear the HIVE by ~3 in,
-    // the FLOWER by ~2.6 in and the left wall by ~1.3 in (16.5 in robot, either turn direction).
-    private final Pose p2Control1 = P.of(15, 125, 0);
-    private final Pose p2Control2 = P.of(73, 114, 0);
+    // the FLOWER (face at y ~137) at y ~112, then up into spot 2 from below. Robot edges clear the FLOWER by ~7 in,
+    // the HIVE by ~3.3 in and the left wall by ~1.4 in (16.5 in robot, either turn direction).
+    private final Pose p2Control1 = P.of(15, 130, 0);
+    private final Pose p2Control2 = P.of(76, 114, 0);
 
-    private final Pose p2End = P.of(66, 132, 90); // was (64, 132): only ~1 in from the FLOWER's side
+    private final Pose p2End = P.of(70, 128, 90); // was (64, 132), (66, 132), (68, 128): moved away from the FLOWER
 
     // Path 3: shooting spot 2 -> into the FLOWER (end is ~1 in inside the FLOWER, so it is driven until stalled)
     private final Pose p3Control = P.of(55, 95, 0);
