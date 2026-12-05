@@ -76,6 +76,21 @@ public class PathsV5 {
         return Paths.curve(p3End, p4Control, p4End).constant(p4End);
     }
 
+    // path4 split at t = 0.719 (robot at ~(24.2, 6.0), where it reaches the corner balls), same curve exactly
+    private final Pose p4SplitControlA = P.of(42.0607, 7.5788, 0);
+    private final Pose p4Split = P.of(24.1964, 6.0399, 180);
+    private final Pose p4SplitControlB = P.of(17.2182, 5.4388, 0);
+
+    /** First part of path 4: shooting spot -> just before the corner balls. */
+    public Path path4Approach() {
+        return Paths.curve(p3End, p4SplitControlA, p4Split).constant(p4Split);
+    }
+
+    /** Second part of path 4: through the corner balls -> corner (run slowly). */
+    public Path path4Intake() {
+        return Paths.curve(p4Split, p4SplitControlB, p4End).constant(p4End);
+    }
+
     /** Corner -> back to the shooting spot after the second FLOWER (path 3's end), path 4 in reverse. */
     public Path path5() {
         return Paths.curve(p4End, p4Control, p3End).constant(p3End);
