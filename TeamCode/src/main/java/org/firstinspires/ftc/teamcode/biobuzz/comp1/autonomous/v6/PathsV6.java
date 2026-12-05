@@ -19,7 +19,7 @@ public class PathsV6 {
 
     // Path 1: start -> lined up in front of the far wall FLOWER
     private final Pose p1Control = P.of(30, 35, 0);
-    private final Pose p1End = P.of(10, 10, 270);
+    private final Pose p1End = P.of(5, 10.5, 270);
 
     // Path 2: far wall FLOWER -> red wall FLOWER
     private final Pose p2Control1 = P.of(15, 84, 0);
@@ -67,14 +67,14 @@ public class PathsV6 {
     }
 
     public Path path5() {
-        return Paths.curve(p3End, p5Control, p5End).linear(p3End, p5End);
+        return Paths.curve(p2End, p5Control, p5End).linear(p2End, p5End);
     }
 
     public Path path6() {
         return Paths.curve(p5End,p6End).linear(p5End, p6End);
     }
     public Path path7() {
-        return Paths.curve(p6End, p5Control, p3End).linear(p5End, p3End);
+        return Paths.curve(p6End, p5Control, p3End).linear(p6End, p3End);
     }
 
 

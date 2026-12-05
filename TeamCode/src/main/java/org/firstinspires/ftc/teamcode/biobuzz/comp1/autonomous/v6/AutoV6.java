@@ -12,7 +12,6 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.teamcode.biobuzz.comp1.autonomous.v5.PathsV5;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.FlywheelSpeedTable;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.advanced.Flywheel;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
@@ -23,33 +22,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagObservation;
 
-/**
- * Auto V5 (RED), the full auto: paths from "yeehw.pp (2).json" (PathsV5) with intake, transfer, launcher and turret.
- *
- * The whole time: intake ON, flower ramp DOWN, launcher spinning at the speed for the current distance (same table as
- * the TeleOp), turret aiming at the red HIVE cell on the robot's half of the field (odometry).
- *
- *   1. Ramp down, wait for the red HIVE to tip (Limelight sees a red tag)
- *   2. Shoot the 4 preloads
- *   3. Path 1 -> lined up in front of the far wall FLOWER, then straight INTO the FLOWER (slower)
- *   4+5. Intake from the FLOWER while SHOOTING (the transfer feeds the launcher the whole time, it does not wait
- *        for all 4 balls)
- *   6. Path 2 -> red wall FLOWER
- *   7. Intake from that FLOWER
- *   8. Path 3 -> shooting spot
- *   9. Shoot
- *  10. Path 4 -> corner, intaking on the way (+ a short hold in the corner)
- *  11. Path 5 -> back to the shooting spot (path 3 end), aiming on the way; launcher held at the step-9 speed
- *  12. Pause 0.25 s, shoot from there
- *  13. Park path, intake off, turret locked at 0 for TeleOp
- *
- * BEFORE PRESSING INIT
- *   1. Robot at PathsV5.start (29.0, 133.7) facing the audience (heading 270), STILL while the Pinpoint calibrates.
- *   2. TURRET POINTING STRAIGHT OUT THE ROBOT FRONT: the Axon servo turret (AryanAxonTurret, same as Aryan's TeleOp
- *      Red) takes "front" at INIT once the Axon is awake - wait for "TURRET ZERO: zeroed" on telemetry.
- *   3. 4 preloads loaded. Nothing moves until START.
- */
-@Autonomous(name = "BioBuzz Auto V6 (NIGGER NIHAL)", group = "BioBuzz")
+
+@Autonomous(name = "BioBuzz Auto V6", group = "BioBuzz")
 public class AutoV6 extends LinearOpMode {
 
     // ======================= TIMING (tune) =======================
@@ -80,7 +54,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = 13.0;  // preload correction (20 was ~7 deg too far left)
-    private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
+    private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at FLOWER 1: ~10 deg too far left
     private static final double LAST_AIM_OFFSET_DEG = 10.0;     // last 4 shots (back at the shooting spot): ~10 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     private static final double RAMP_DOWN = 0.380;
@@ -118,8 +92,8 @@ public class AutoV6 extends LinearOpMode {
     public void runOpMode() {
         turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
-        follower.setPose(PathsV5.start);
-        goal = new RedHiveGoal(PathsV5.start.y());
+        follower.setPose(PathsV6.start);
+        goal = new RedHiveGoal(PathsV6.start.y());
 
         launcher = new Flywheel();
         launcher.init(hardwareMap);
@@ -136,19 +110,20 @@ public class AutoV6 extends LinearOpMode {
         limelight.start();
 
         // Build the paths during INIT so START is instant
-        PathsV5 paths = new PathsV5();
-        Path path1 = paths.path1(), intoFlower = paths.intoFlower(), path2 = paths.path2(), path3 = paths.path3(),
-                path4 = paths.path4(), path5 = paths.path5(), park = paths.park();
+        PathsV6 paths = new PathsV6();
+        Path path1 = paths.path1(), path2 = paths.path2(), path3 = paths.path3(),
+                path4 = paths.path4(), path5 = paths.path5(), path6 = paths.path6(),
+                path7 = paths.path7(), park = paths.park();
 
         // INIT: odometry only (nothing moves). Check the start pose on telemetry.
         while (opModeInInit()) {
             follower.update();
             turret.update(); // wakes the Axon and takes "front" once its reading is steady
             Pose p = follower.pose();
-            telemetry.addLine("Auto V5 ready. Turret facing robot FRONT? 4 preloads in?");
+            telemetry.addLine("Auto V6 ready. Turret facing robot FRONT? 4 preloads in?");
             telemetry.addData("TURRET ZERO", turret.zeroStatus());
             telemetry.addData("Turret", "%+.1f°  (%.3f V)", turret.angleDeg(), turret.volts());
-            telemetry.addData("Pose", "(%.1f, %.1f) %.1f°  (should be 29.0, 133.7, 270)",
+            telemetry.addData("Pose", "(%.1f, %.1f) %.1f°  (should be 53.0, 8.0, 90)",
                     p.x(), p.y(), Math.toDegrees(p.heading()));
             telemetry.update();
         }
@@ -159,45 +134,53 @@ public class AutoV6 extends LinearOpMode {
 
         // START: everything on
         mechanismsOn = true;
-        flowerServo.setPosition(RAMP_DOWN);                              // 1. ramp down right away
+        flowerServo.setPosition(RAMP_DOWN);
         intakeOn = true;
 
-        waitForRedHive();                                                // 1. wait for the tip
+        // 1. Wait for the red HIVE to tip, then shoot the preloads from the start
+        waitForRedHive();
         limelight.stop();
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
-        shoot("2. Shooting preloads");                                   // 2.
+        shoot("1. Shooting preloads");
         aimOffsetDeg = 0;
 
-        runPath(path1, "3. Path 1 -> in front of far wall FLOWER");       // 3.
-        // The end of this path is ~2 in INSIDE the FLOWER, so the robot can never reach it. Stop as soon as the robot
-        // stops moving (it's touching the FLOWER) and hold THAT spot - otherwise the follower keeps ramming forward
-        // the whole time it intakes and shoots (the "pow pow pow"), which also drags the battery and launcher down.
-        runPathUntilStalled(intoFlower, "3. Into the FLOWER (slow)", INTO_FLOWER_SPEED);
-        aimOffsetDeg = FLOWER1_AIM_OFFSET_DEG;
-        intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4+5. Intaking + shooting at FLOWER");
+        // 2. Path 1 -> far wall FLOWER (ends against the wall: stop pushing once stalled), intake there
+        runPathUntilStalled(path1, "2. Path 1 -> far wall FLOWER");
+        holdFor(FLOWER_INTAKE_SEC, "2. Intaking at far wall FLOWER");
+
+        // 3. Path 2 -> GARDEN shooting spot (64, 132), shoot
+        runPath(path2, "3. Path 2 -> GARDEN shooting spot");
+        aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
+        shoot("3. Shooting at GARDEN spot");
         aimOffsetDeg = 0;
 
-        // Ends 1 in further into the FLOWER; if it is already up against it, stop pushing there (no 6 s timeout)
-        runPathUntilStalled(path2, "6. Path 2 -> red wall FLOWER", 1.0); // 6.
-        holdFor(FLOWER_INTAKE_SEC, "7. Intaking from FLOWER");           // 7.
-        runPath(path3, "8. Path 3 -> shooting spot");                    // 8.
-        shoot("9. Shooting");                                            // 9.
-        // The last 4 are shot from this same spot: keep the launcher at THIS speed from here on, so it does not
-        // speed up while driving to the corner and still be coming back down when the last shots go
-        lockedTps = launchTps;
+        // 4. Path 3 -> FLOWER (47, 130), intake
+        runPathUntilStalled(path3, "4. Path 3 -> FLOWER");
+        holdFor(FLOWER_INTAKE_SEC, "4. Intaking from FLOWER");
 
+        // 5. Path 4 -> back to the GARDEN shooting spot, shoot
+        runPath(path4, "5. Path 4 -> GARDEN shooting spot");
+        aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
+        shoot("5. Shooting at GARDEN spot");
+        aimOffsetDeg = 0;
+
+        // 6. Path 5 -> corner, then path 6 -> into the wall, intaking the whole way
         flowerServo.setPosition(RAMP_UP);                                // ramp UP before the corner run
-        runPath(path4, "10. Path 4 -> corner (intaking)");               // 10.
-        holdFor(CORNER_INTAKE_SEC, "10. Intaking in corner");
+        runPath(path5, "6. Path 5 -> corner (intaking)");
+        runPathUntilStalled(path6, "6. Path 6 -> into the wall (intaking)");
+        holdFor(CORNER_INTAKE_SEC, "6. Intaking in corner");
+
+        // 7. Path 7 -> back to (47, 130), shoot the last balls
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
-        runPath(path5, "11. Path 5 -> back to the shooting spot");       // 11.
-        holdFor(LAST_SHOT_PAUSE_SEC, "12. Settling before the last shots");
-        shoot("12. Shooting from the shooting spot");                    // 12.
+        runPath(path7, "7. Path 7 -> last shooting spot");
+        holdFor(LAST_SHOT_PAUSE_SEC, "7. Settling before the last shots");
+        shoot("7. Last shots");
         aimOffsetDeg = 0;
 
-        intakeOn = false;                                                // 13.
-        turretToFront = true;                                            // turret to 0 (front) for TeleOp
-        runPath(park, "13. Park");
+        // 8. Park: intake off, turret to 0 (front) for TeleOp
+        intakeOn = false;
+        turretToFront = true;
+        runPath(park, "8. Park");
 
         // Done: hold the park spot, everything else off
         mechanismsOn = false;
@@ -279,6 +262,10 @@ public class AutoV6 extends LinearOpMode {
      * Like runPath, but for driving INTO something: ends once the robot has barely moved for STALL_SEC (it's up
      * against it), then holds where it actually is instead of where the path said, so it stops pushing.
      */
+    private void runPathUntilStalled(Path path, String status) {
+        runPathUntilStalled(path, status, 1.0);
+    }
+
     private void runPathUntilStalled(Path path, String status, double speedFraction) {
         step = status;
         Constants.foresightConfig.maxPathSpeed.set(speedFraction >= 1.0 ? ForesightConfig.Constraint.NONE : speedFraction);
