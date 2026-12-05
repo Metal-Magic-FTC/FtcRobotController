@@ -81,7 +81,7 @@ public class AutoV5 extends LinearOpMode {
     private static final double PRELOAD_AIM_OFFSET_DEG = 11.0; // preloads, shot from the START spot again (11 = last tuned
                                                                 // start-spot value; -7 was for the FLOWER 1 spot)
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
-    private static final double LAST_AIM_OFFSET_DEG = 5.0;      // last 4 shots (back at the shooting spot): ~5 deg too far right
+    private static final double LAST_AIM_OFFSET_DEG = 0.0;      // last 4 shots: +5 was ~5 deg too far left (+ = left)
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     private static final double RAMP_DOWN = 0.380;
     private static final double RAMP_UP = 1.0;   // same as the TeleOp
@@ -125,7 +125,7 @@ public class AutoV5 extends LinearOpMode {
     /** Flywheel.KP before this Auto changed it: put back at the end so TeleOp gets its own value. */
     private double teleOpKp;
     /** First two shooting spots (preloads + FLOWER 1): a touch faster, the 4th ball was hitting the rim. */
-    private static final double EARLY_SHOTS_SPEED_SCALE = 1.03; // preloads + FLOWER 1: 3% faster than AutoV6's speeds
+    private static final double EARLY_SHOTS_SPEED_SCALE = 1.05; // FLOWER 1 shots only: 5% faster (preloads: normal)
     /** Extra speed multiplier while set (1.0 = none). */
     private double speedBoost = 1.0;
     /** Pause before the last 4 shots so the robot and launcher settle. */
@@ -186,7 +186,6 @@ public class AutoV5 extends LinearOpMode {
         mechanismsOn = true;
         started = true;
         ElapsedTime sinceStart = new ElapsedTime();
-        speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // preloads + FLOWER 1: a touch faster
         flowerServo.setPosition(RAMP_DOWN);                              // 1. ramp down right away
         intakeOn = true;
 
@@ -200,6 +199,7 @@ public class AutoV5 extends LinearOpMode {
         shoot("2. Shooting preloads from the start");                    // 2.
         aimOffsetDeg = 0;
 
+        speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // FLOWER 1 shots 5% faster (up to speed on arrival)
         runPath(path1, "3. Path 1 -> in front of far wall FLOWER");       // 3.
 
         // The end of this path is ~2 in INSIDE the FLOWER, so the robot can never reach it. Stop as soon as the robot
