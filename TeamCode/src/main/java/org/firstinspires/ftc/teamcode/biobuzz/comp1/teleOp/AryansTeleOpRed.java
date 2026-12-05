@@ -171,9 +171,13 @@ public class AryansTeleOpRed extends LinearOpMode {
     private boolean rightTriggerWasDown = false;
     /** Fixed launcher speeds on gamepad1 B / A / X (ticks/s). NaN = auto speed from distance. */
     // was 1650 / 1700 / 1600 - shots went too far with the new Flywheel controller
-    private static final double FIXED_B_TPS = 1555, FIXED_A_TPS = 1605, FIXED_X_TPS = 1505; // +3% (was 1510/1560/1460)
-    /** Every launch speed in this TeleOp (table AND fixed B/A/X) times this. 0.91 = 9% slower: shots overshot on the field (0.85 was too much). */
-    private static final double LAUNCH_SCALE = 0.91;
+    // 12/4: x 0.91 folded in (LAUNCH_SCALE went 0.91 -> 1.0), so these run exactly as fast as before (were 1555/1605/1505)
+    private static final double FIXED_B_TPS = 1415, FIXED_A_TPS = 1461, FIXED_X_TPS = 1370;
+    /**
+     * Every launch speed in this TeleOp (table AND fixed B/A/X) times this. 1.0 since 12/4: FlywheelSpeedTable now holds
+     * the measured speeds themselves (was 0.91 on the old physics table: shots overshot).
+     */
+    private static final double LAUNCH_SCALE = 1.0;
     /** Live speed trim on gamepad2 dpad up/down, applied to EVERY launcher speed (auto and presets). */
     private static final double TRIM_STEP = 0.02;
     private double speedTrim = 1.0; // table is calibrated on the 1520 wall shot now (was 1.03)
