@@ -60,6 +60,8 @@ public class AutoV6 extends LinearOpMode {
     private static final double AIM_EXTRA_RIGHT_DEG = 15.0;
     /** Extra correction on top of the two above, added to EVERY shot, degrees (+ = further LEFT). 15 right was ~11 too far. */
     private static final double AIM_EXTRA_LEFT_DEG = 11.0;
+    /** Another correction on top of the ones above, added to EVERY shot, degrees (+ = further LEFT). */
+    private static final double AIM_EXTRA_LEFT_2_DEG = 3.5;
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for the shot at spot 2
     private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
@@ -88,7 +90,9 @@ public class AutoV6 extends LinearOpMode {
     private boolean turretToFront = false;
     /** Every launch speed in this Auto times this (1.0 = the speed table as is). */
     private static final double LAUNCH_SCALE = 1.0; // same as V5: 100% of FlywheelSpeedTable
-    private double launchTps = LAUNCH_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
+    /** Extra launcher speed on top of LAUNCH_SCALE, for EVERY shot (1.02 = 2% faster). */
+    private static final double LAUNCH_EXTRA_SCALE = 1.02;
+    private double launchTps = LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
     /**
      * LONG RANGE (same as V5 / Aryan's TeleOp): past LONG_RANGE_IN the wheel dips more per ball, so there the launcher uses
      * at least LONG_RANGE_KP, LONG_RANGE_SPEED_SCALE on the table speed, and a stronger dip boost.
@@ -190,10 +194,11 @@ public class AutoV6 extends LinearOpMode {
         aimOffsetDeg = 0;
         flowerServo.setPosition(RAMP_UP);
 
-        // 5. Path 5 -> straight from the FLOWER to the corner, then path 6 -> into the wall, intaking the whole way
-        runPath(path5, "5. Path 5 -> corner (intaking)");
-        // Path 6 ends against the wall FLOWER: like V5's red wall FLOWER, stop pushing once stalled, then intake there
+        // 5. Path 5 -> straight from the FLOWER to the corner, then path 6 -> to the wall FLOWER, intaking the whole way.
+        //    Ramp DOWN for the whole trip to the wall FLOWER.
         flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
+        runPath(path5, "5. Path 5 -> corner (intaking)");
+        // Path 6 ends 2 in short of the old spot so it stops pushing into the wall FLOWER (stall check kept as a backup)
         runPathUntilStalled(path6, "5. Path 6 -> into the wall FLOWER");
         holdFor(FLOWER_INTAKE_SEC, "5. Intaking from wall FLOWER");
         flowerServo.setPosition(RAMP_UP);
@@ -374,7 +379,7 @@ public class AutoV6 extends LinearOpMode {
         }
 
         turretTarget = turretToFront ? turret.holdDeg(0)
-                : turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y(), AIM_TRIM_DEG - AIM_EXTRA_RIGHT_DEG + AIM_EXTRA_LEFT_DEG + aimOffsetDeg);
+                : turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y(), AIM_TRIM_DEG - AIM_EXTRA_RIGHT_DEG + AIM_EXTRA_LEFT_DEG + AIM_EXTRA_LEFT_2_DEG + aimOffsetDeg);
 
         // Launcher speed from the turret-to-cell distance (same table as the TeleOp)
         double h = pose.heading();
@@ -387,7 +392,7 @@ public class AutoV6 extends LinearOpMode {
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
         launchTps = !Double.isNaN(lockedTps) ? lockedTps
-                : LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
+                : LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 
         intake.setPower(intakeOn ? INTAKE_POWER : 0);
