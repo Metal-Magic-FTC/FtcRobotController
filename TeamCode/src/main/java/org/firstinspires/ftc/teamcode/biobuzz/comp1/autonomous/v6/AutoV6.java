@@ -148,7 +148,7 @@ public class AutoV6 extends LinearOpMode {
 
         // START: everything on
         mechanismsOn = true;
-        flowerServo.setPosition(RAMP_DOWN);
+        flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from a FLOWER (same as the TeleOp)
         intakeOn = true;
 
         // 1. Wait for the red HIVE to tip, then shoot the preloads from the start
@@ -170,10 +170,12 @@ public class AutoV6 extends LinearOpMode {
 
         // 4. Path 3 -> INTO the FLOWER (47, 130) slowly, like V5's first FLOWER: stop pushing once it's touching,
         //    then intake AND shoot together (balls go straight through to the launcher)
+        flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
         runPathUntilStalled(path3, "4. Path 3 -> into the FLOWER (slow)", INTO_FLOWER_SPEED);
         aimOffsetDeg = FLOWER1_AIM_OFFSET_DEG;
         intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4. Intaking + shooting at FLOWER");
         aimOffsetDeg = 0;
+        flowerServo.setPosition(RAMP_UP);
 
         // 5. Path 4 -> back to the GARDEN shooting spot, shoot
         runPath(path4, "5. Path 4 -> GARDEN shooting spot");
@@ -182,11 +184,12 @@ public class AutoV6 extends LinearOpMode {
         aimOffsetDeg = 0;
 
         // 6. Path 5 -> corner, then path 6 -> into the wall, intaking the whole way
-        flowerServo.setPosition(RAMP_UP);                                // ramp UP before the corner run
         runPath(path5, "6. Path 5 -> corner (intaking)");
         // Path 6 ends against the wall FLOWER: like V5's red wall FLOWER, stop pushing once stalled, then intake there
+        flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
         runPathUntilStalled(path6, "6. Path 6 -> into the wall FLOWER");
         holdFor(FLOWER_INTAKE_SEC, "6. Intaking from wall FLOWER");
+        flowerServo.setPosition(RAMP_UP);
 
         // 7. Path 7 -> back to (47, 130), shoot the last balls
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
