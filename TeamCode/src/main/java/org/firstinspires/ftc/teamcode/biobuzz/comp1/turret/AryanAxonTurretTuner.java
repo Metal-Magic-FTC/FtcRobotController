@@ -63,8 +63,11 @@ public class AryanAxonTurretTuner extends LinearOpMode {
     private static final double NUDGE_POWER = 0.2;
     // KS finder
     private static final double KS_RAMP_PER_SEC = 0.03, KS_MAX = 0.4, KS_MOVE_DEG = 1.0;
-    /** Before each ramp the turret must be still (slower than this, deg/s) for KS_STILL_SEC. */
-    private static final double KS_STILL_DPS = 3.0, KS_STILL_SEC = 0.4;
+    /**
+     * Before each ramp the turret must be still: its angle stays within KS_STILL_DEG for KS_STILL_SEC. After
+     * KS_WAIT_MAX_SEC (power is 0, so it has stopped) the ramp starts anyway.
+     */
+    private static final double KS_STILL_DEG = 0.75, KS_STILL_SEC = 0.4, KS_WAIT_MAX_SEC = 2.0;
 
     private enum Mode { HOLD, STEP, TRACK, KS_FIND }
 
@@ -86,6 +89,7 @@ public class AryanAxonTurretTuner extends LinearOpMode {
     // KS finder
     private int ksDir = 0;
     private double ksPower = 0, ksStart = 0, ksPos = Double.NaN, ksNeg = Double.NaN, ksStillFor = 0;
+    private double ksStillRef = Double.NaN, ksWaitedFor = 0;
     private boolean ksWaiting = true;
     private String ksStatus = "not run (START)";
 
@@ -198,6 +202,8 @@ public class AryanAxonTurretTuner extends LinearOpMode {
             ksPower = 0;
             ksWaiting = true;
             ksStillFor = 0;
+            ksStillRef = Double.NaN;
+            ksWaitedFor = 0;
             ksStatus = "waiting for the turret to be still";
         }
 
@@ -312,12 +318,19 @@ public class AryanAxonTurretTuner extends LinearOpMode {
     private void ksFinder(double dt, double now) {
         if (ksWaiting) {                       // start every ramp from standstill (no coasting from the last one)
             turret.rawPower(0);
-            ksStillFor = Math.abs(turret.velDeg()) < KS_STILL_DPS ? ksStillFor + dt : 0;
-            if (ksStillFor >= KS_STILL_SEC) {
+            // "Still" = the ANGLE stays within KS_STILL_DEG for KS_STILL_SEC. (Not the speed: the speed is the change in a
+            // noisy analog angle divided by a ~10 ms loop, so it jumps by tens of deg/s even when nothing moves.)
+            ksWaitedFor += dt;
+            if (Double.isNaN(ksStillRef) || Math.abs(now - ksStillRef) > KS_STILL_DEG) {
+                ksStillRef = now;
+                ksStillFor = 0;
+            } else ksStillFor += dt;
+            boolean timedOut = ksWaitedFor >= KS_WAIT_MAX_SEC; // power is 0 - it is not going anywhere by itself
+            if (ksStillFor >= KS_STILL_SEC || timedOut) {
                 ksWaiting = false;
                 ksPower = 0;
                 ksStart = now;
-                ksStatus = "ramping " + (ksDir > 0 ? "+ (left)" : "- (right)");
+                ksStatus = "ramping " + (ksDir > 0 ? "+ (left)" : "- (right)") + (timedOut ? " (angle reading noisy)" : "");
             }
             return;
         }
@@ -343,6 +356,8 @@ public class AryanAxonTurretTuner extends LinearOpMode {
                 ksDir = -ksDir;
                 ksWaiting = true;
                 ksStillFor = 0;
+                ksStillRef = Double.NaN;
+                ksWaitedFor = 0;
                 ksStatus = "waiting for the turret to be still";
                 return;
             }
@@ -359,8 +374,8 @@ public class AryanAxonTurretTuner extends LinearOpMode {
     private void telemetry(double now) {
         telemetry.addData("Mode", "%s%s", mode, mode == Mode.STEP ? String.format(Locale.US, " (size %.0f°, Y)", STEP_SIZES[stepIdx])
                 : mode == Mode.TRACK ? String.format(Locale.US, " (%.0f°/s, Y)", TRACK_RATES[rateIdx]) : "");
-        telemetry.addData("Turret", "%+.1f°  target %+.1f°  error %+.1f°  speed %.0f°/s  (%.3f V)", now, target,
-                target - now, turret.velDeg(), turret.volts());
+        telemetry.addData("Turret", "%+.1f°  target %+.1f°  error %+.1f°  speed %.0f°/s  (%.3f V)  glitches %d", now,
+                target, target - now, turret.velDeg(), turret.volts(), turret.glitchCount());
         telemetry.addData("Terms", turret.terms());
         telemetry.addLine("--- GAINS (dpad L/R select, U/D change, RB factor, LB term on/off) ---");
         telemetry.addData("Factor", "%.0f%%", FACTORS[factorIdx] * 100);

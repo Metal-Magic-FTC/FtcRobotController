@@ -39,17 +39,17 @@ public class AxonTurretController {
      */
     public static final boolean SERVO_REVERSED = true; // right trigger turned it LEFT with false
     // Not final: AxonTurretAimOdo tunes these live on gamepad2. Copy the good numbers back here.
-    public static double KP = 0.00245;    // power per degree of error (tuned 12/1, Aryan Axon Turret Tuner)
-    public static double KD = 0.00012;    // power per deg/s of turret speed (damping - raise if it overshoots)
-    /** Measured (START test): 224 deg/s @ 0.2, 444 deg/s @ 0.4 -> ~1100 deg/s per unit power -> KV = 0.00096. */
-    public static double KV = 0.00096;
+    public static double KP = 0.0020;     // power per degree of error (tuned 12/4; was 0.00245 on 12/1)
+    public static double KD = 0.00009;    // power per deg/s the error closes (damping - raise if it overshoots; was 0.00012)
+    /** Power per deg/s the target moves (cancels the robot turning). Tuned 12/4 (was 0.00096 from the 12/1 START test). */
+    public static double KV = 0.00034;
     /** Extra friction push. Fades in over KS_RAMP_DEG past the tolerance. Mostly replaced by SERVO_DEADBAND. */
     public static double KS = 0.047; // same as KS_LEFT / KS_RIGHT (was 0.07028)
     /**
      * AryanAxonTurret only: the power the Axon needs before it moves at all (its CR deadband), each way. Every command
-     * is pushed past it, so small errors still move the turret. Measured: 0.047 (was 0.078 on 12/1). Re-measure: tuner START.
+     * is pushed past it, so small errors still move the turret. Tuned 12/4 (was 0.047 each). Re-measure: tuner START.
      */
-    public static double KS_LEFT = 0.047, KS_RIGHT = 0.047;
+    public static double KS_LEFT = 0.073, KS_RIGHT = 0.074;
     /**
      * The Axon in CR mode ignores powers smaller than this (its neutral deadband). Every non-zero command is shifted
      * up past it, so small corrections (slow tracking while the robot turns) actually move the turret instead of
