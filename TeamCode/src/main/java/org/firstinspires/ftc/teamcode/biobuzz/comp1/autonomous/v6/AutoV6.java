@@ -54,8 +54,10 @@ public class AutoV6 extends LinearOpMode {
     // ======================= MECHANISMS (same as the TeleOp) =======================
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
+    /** Added to EVERY shot, degrees (+ = further LEFT). Shots were landing ~15 deg to the right. */
+    private static final double AIM_TRIM_DEG = 15.0;
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
-    private static final double PRELOAD_AIM_OFFSET_DEG = 13.0;  // preloads (20 was ~7 deg too far left); also used for both shots at spot 2
+    private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for both shots at spot 2
     private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
     private static final double LAST_AIM_OFFSET_DEG = 10.0;     // last shots, after path 7 at (47, 130)
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
@@ -164,7 +166,7 @@ public class AutoV6 extends LinearOpMode {
         aimOffsetDeg = 0;
 
         // 2. Path 1 -> GARDEN (ends against the wall: stop pushing once stalled), ramp DOWN and intake there
-        flowerServo.setPosition(RAMP_DOWN);                              // ramp DOWN to pull balls out of the GARDEN
+        flowerServo.setPosition(RAMP_UP);                              // ramp DOWN to pull balls out of the GARDEN
         runPathUntilStalled(path1, "2. Path 1 -> GARDEN");
         holdFor(FLOWER_INTAKE_SEC, "2. Intaking from GARDEN");
         flowerServo.setPosition(RAMP_UP);
@@ -374,7 +376,7 @@ public class AutoV6 extends LinearOpMode {
         }
 
         turretTarget = turretToFront ? turret.holdDeg(0)
-                : turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y(), aimOffsetDeg);
+                : turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y(), AIM_TRIM_DEG + aimOffsetDeg);
 
         // Launcher speed from the turret-to-cell distance (same table as the TeleOp)
         double h = pose.heading();
