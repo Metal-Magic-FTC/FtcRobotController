@@ -51,7 +51,7 @@ public class PathsV6 {
 
     /* garden to shoot  */
     public Path path2() {
-        return Paths.curve(p1End, p2Control1, p2End).linear(p2Start, p2End);
+        return Paths.curve(p1End, p2Control1, p2End).linear(p1End, p2End);
     }
 
     /* shoot to flower  */
