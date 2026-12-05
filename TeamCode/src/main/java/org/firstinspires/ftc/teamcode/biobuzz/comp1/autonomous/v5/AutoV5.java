@@ -40,7 +40,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  *  10. Path 4 -> corner, intaking on the way (+ a short hold in the corner)
  *  11. Path 5 -> back to the shooting spot (path 3 end), aiming on the way
  *  12. Pause 0.25 s, shoot from there
- *  13. Park path, intake off, turret locked at 0 for TeleOp
+ *  13. Park path, turret locked at 0 for TeleOp (the intake stays on at full power the whole match)
  *
  * BEFORE PRESSING INIT
  *   1. Robot at PathsV5.start (29.0, 133.7) facing the audience (heading 270), STILL while the Pinpoint calibrates.
@@ -76,7 +76,7 @@ public class AutoV5 extends LinearOpMode {
 
     // ======================= MECHANISMS (same as the TeleOp) =======================
     private static final double INTAKE_POWER = 1.0;          // + = in
-    private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
+    private static final double TRANSFER_FEED_POWER = -0.75; // - = up into the launcher (was -0.8)
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = -7.0; // preloads (shot in front of FLOWER 1): ~5 deg too far left
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
@@ -97,6 +97,8 @@ public class AutoV5 extends LinearOpMode {
     private RedHiveGoal goal;
 
     private boolean intakeOn = true;
+    /** START was pressed: from then on the intake runs at full power until the OpMode ends. */
+    private boolean started = false;
     private boolean feeding = false;
     private boolean mechanismsOn = false;
     /** Added to the turret aim while it is set (degrees, + = left). */
@@ -119,6 +121,10 @@ public class AutoV5 extends LinearOpMode {
     private boolean longRange = false;
     /** Flywheel.KP when this Auto started: used outside long range. */
     private double normalKp;
+    /** Flywheel.KP before this Auto changed it: put back at the end so TeleOp gets its own value. */
+    private double teleOpKp;
+    /** Launcher kP in this Auto = the shared Flywheel.KP times this (and LONG_RANGE_KP times this). */
+    private static final double AUTO_KP_SCALE = 0.9;
     /** First two shooting spots (preloads + FLOWER 1): a touch faster, the 4th ball was hitting the rim. */
     private static final double EARLY_SHOTS_SPEED_SCALE = 1.03;
     /** Extra speed multiplier while set (1.0 = none). */
@@ -132,7 +138,8 @@ public class AutoV5 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        normalKp = Flywheel.KP;
+        teleOpKp = Flywheel.KP;
+        normalKp = AUTO_KP_SCALE * Flywheel.KP; // 10% lower in Auto
         turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV5.start);
@@ -176,6 +183,7 @@ public class AutoV5 extends LinearOpMode {
 
         // START: everything on
         mechanismsOn = true;
+        started = true;
         flowerServo.setPosition(RAMP_DOWN);                              // 1. ramp down right away
         intakeOn = true;
 
@@ -213,8 +221,7 @@ public class AutoV5 extends LinearOpMode {
         shoot("12. Shooting from the shooting spot");                    // 12.
         aimOffsetDeg = 0;
 
-        intakeOn = false;                                                // 13.
-        turretToFront = true;                                            // turret to 0 (front) for TeleOp
+        turretToFront = true;                                            // 13. (intake stays on the whole match)                                            // turret to 0 (front) for TeleOp
         runPath(park, "13. Park");
 
         // Done: hold the park spot, everything else off
@@ -367,7 +374,7 @@ public class AutoV5 extends LinearOpMode {
             if (turretToFront) turret.holdDeg(0); // parked: keep the turret locked at front for TeleOp
             else turret.stop();
             launcher.stopMotors();
-            intake.setPower(0);
+            intake.setPower(started ? INTAKE_POWER : 0); // intake runs at full power from START to the end
             transfer.setPower(0);
             addTelemetry(pose);
             return;
@@ -383,7 +390,7 @@ public class AutoV5 extends LinearOpMode {
         double distance = Math.hypot(goal.x() - tx, goal.y() - ty);
         if (!longRange && distance > LONG_RANGE_IN) longRange = true;
         else if (longRange && distance < LONG_RANGE_IN - LONG_RANGE_HYSTERESIS_IN) longRange = false;
-        Flywheel.KP = longRange ? Math.max(LONG_RANGE_KP, normalKp) : normalKp;
+        Flywheel.KP = longRange ? Math.max(AUTO_KP_SCALE * LONG_RANGE_KP, normalKp) : normalKp;
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
         launchTps = speedBoost * LAUNCH_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
@@ -398,7 +405,7 @@ public class AutoV5 extends LinearOpMode {
         turret.stop();
         launcher.stopMotors();
         // Flywheel's settings are static: put them back so TeleOp doesn't start with the long-range ones
-        Flywheel.KP = normalKp;
+        Flywheel.KP = teleOpKp;
         Flywheel.BOOST_BELOW_FRACTION = NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = NORMAL_BOOST_EXIT;
         intake.setPower(0);
