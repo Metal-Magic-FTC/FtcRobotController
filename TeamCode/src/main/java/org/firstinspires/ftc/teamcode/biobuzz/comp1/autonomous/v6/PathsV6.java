@@ -20,11 +20,15 @@ public class PathsV6 {
     private final Pose p1Control = P.of(30, 35, 0);
     private final Pose p1End = P.of(5, 10.5, 270);
 
-    // Path 2: GARDEN -> shooting spot 2. Up the left side, across the gap between the red HIVE (frame to y ~92) and
-    // the FLOWER (face at y ~137) at y ~112, then up into spot 2 from below. Robot edges clear the FLOWER by ~7 in,
-    // the HIVE by ~3.3 in and the left wall by ~1.4 in (16.5 in robot, either turn direction).
-    private final Pose p2Control1 = P.of(15, 130, 0);
-    private final Pose p2Control2 = P.of(76, 114, 0);
+    // Path 2: GARDEN -> shooting spot 2. Swings out into the open first (the old route's corner hit the wall FLOWER
+    // at (3.6, 46.5) about 1/5 of the way), up the left lane between the wall FLOWER and the red HIVE, across the gap
+    // between the HIVE (frame to y ~92) and the FLOWER (face at y ~137), then into spot 2. Robot edges clear the wall
+    // FLOWER by ~5.2 in, the HIVE by ~5.3 in, the FLOWER by ~5.6 in (16.5 in robot, either turn direction).
+    private final Pose p2Control1 = P.of(42, 24, 0);
+    private final Pose p2Control2 = P.of(27, 46, 0);
+    private final Pose p2Control3 = P.of(24, 99, 0);
+    private final Pose p2Control4 = P.of(18, 133, 0);
+    private final Pose p2Control5 = P.of(65, 109, 0);
 
     private final Pose p2End = P.of(70, 128, 90); // was (64, 132), (66, 132), (68, 128): moved away from the FLOWER
 
@@ -55,7 +59,8 @@ public class PathsV6 {
 
     /* garden to shoot2  */
     public Path path2() {
-        return Paths.curve(p1End, p2Control1, p2Control2, p2End).linear(p1End, p2End);
+        return Paths.curve(p1End, p2Control1, p2Control2, p2Control3, p2Control4, p2Control5, p2End)
+                .linear(p1End, p2End);
     }
     /* shoot2 to flower  */
     public Path path3() {
