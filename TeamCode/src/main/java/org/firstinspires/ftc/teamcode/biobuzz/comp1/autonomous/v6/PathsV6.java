@@ -36,6 +36,10 @@ public class PathsV6 {
 
     private final Pose p5End = P.of(24, 46.5, 180);
 
+    private final Pose p6Control = P.of(26.5, 95, 0);
+
+    private final Pose p6End = P.of(24, 46.5, 180);
+
     // Path 5: corner -> back to the shooting spot (path 3's end), the same curve as path 4 driven backwards
 
     // Park: shooting spot -> park (end from "yeehw.pp (2).json"). Two control points keep the robot to the LEFT
@@ -67,11 +71,16 @@ public class PathsV6 {
         return Paths.curve(p3End, p5Control, p5End).linear(p3End, p5End);
     }
 
-
+    public Path path6() {
+        return Paths.curve(p5End, , ).linear(p5End, p3End);
+    }
+    public Path path7() {
+        return Paths.curve(p5End, p5Control, p3End).linear(p5End, p3End);
+    }
 
 
     /** Shooting spot -> park, after the last shots. */
     public Path park() {
-        return Paths.curve(p2End, parkControl1, parkControl2, parkEnd).linear(p3End, parkEnd);
+        return Paths.curve(p3End, parkControl1, parkControl2, parkEnd).linear(p3End, parkEnd);
     }
 }
