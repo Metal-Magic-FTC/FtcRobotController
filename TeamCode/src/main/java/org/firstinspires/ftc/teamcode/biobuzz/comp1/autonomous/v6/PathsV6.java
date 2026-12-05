@@ -71,7 +71,7 @@ public class PathsV6 {
     }
 
     public Path path6() {
-        return Paths.curve(p5End,p6End).linear(p5End, p6End);
+        return Paths.line(p5End, p6End).constant(p6End); // straight: curve() needs a control point
     }
     public Path path7() {
         return Paths.curve(p6End, p5Control, p3End).linear(p6End, p3End);
