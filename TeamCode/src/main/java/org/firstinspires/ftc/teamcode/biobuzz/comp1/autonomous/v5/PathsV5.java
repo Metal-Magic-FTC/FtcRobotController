@@ -38,10 +38,10 @@ public class PathsV5 {
     private final Pose p3Control = P.of(31.753651193615646, 49.04438180394235, 0);
     private final Pose p3End = P.of(43.55600787593538, 14.755595961245977, 180);
 
-    // Path 4: shooting spot -> corner (intake the corner balls on the way)
-    private final Pose p4Control1 = P.of(36.58479195973446, 37.14051959916381, 0);
-    private final Pose p4Control2 = P.of(2.9968411001487762, 25.146116705573554, 0);
-    private final Pose p4End = P.of(5.706834024559205, 10.892003897358878, 270);
+    // Path 4: shooting spot -> corner, intaking the last balls on the way. From "yeehw.pp (3).json": along the
+    // audience wall, heading 180 the whole way
+    private final Pose p4Control = P.of(41.476549378554026, 4.775367375574479, 0);
+    private final Pose p4End = P.of(7.742178796806265, 5.6979698672111825, 180);
 
     // Path 5: corner -> back to the shooting spot (path 3's end), the same curve as path 4 driven backwards
 
@@ -71,14 +71,14 @@ public class PathsV5 {
         return Paths.curve(p2End, p3Control, p3End).constant(p3End);
     }
 
-    /** Shooting spot -> corner. */
+    /** Shooting spot -> corner along the audience wall (heading stays 180). */
     public Path path4() {
-        return Paths.curve(p3End, p4Control1, p4Control2, p4End).linear(p3End, p4End);
+        return Paths.curve(p3End, p4Control, p4End).constant(p4End);
     }
 
     /** Corner -> back to the shooting spot after the second FLOWER (path 3's end), path 4 in reverse. */
     public Path path5() {
-        return Paths.curve(p4End, p4Control2, p4Control1, p3End).linear(p4End, p3End);
+        return Paths.curve(p4End, p4Control, p3End).constant(p3End);
     }
 
     /** Shooting spot -> park, after the last shots. */
