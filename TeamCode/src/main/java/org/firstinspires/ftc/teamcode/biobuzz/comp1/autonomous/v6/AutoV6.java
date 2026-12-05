@@ -34,18 +34,20 @@ public class AutoV6 extends LinearOpMode {
     private static final double READY_TIMEOUT_SEC = 0.6; // was 1.0
     /** How long the transfer feeds per shot (long enough for all 4 balls). */
     private static final double SHOOT_SEC = 1.6; // was 2.0
-    /** Parked at a FLOWER pulling balls out. */
+    /** Parked at the GARDEN or a FLOWER pulling balls out. */
     private static final double FLOWER_INTAKE_SEC = 1.2; // was 1.5
-    /** First FLOWER: intake + feed the launcher together for FLOWER_INTAKE_SEC + this (to clear the last ball). */
+    /** FLOWER at the end of path 3: intake + feed the launcher together for FLOWER_INTAKE_SEC + this (to clear the last ball). */
     private static final double FLOWER_FEED_EXTRA_SEC = 0.7; // was 1.0
-    /** Extra time sitting in the corner after path 4 to finish grabbing balls. */
+    /** Not used in V6. */
     private static final double CORNER_INTAKE_SEC = 0.3; // was 0.5
-    /** Speed for the straight drive into the far wall FLOWER, fraction of top speed (1.0 = full). */
     /** runPathUntilStalled: "stopped" = moved less than STALL_MOVE_IN for STALL_SEC (checked after STALL_MIN_SEC). */
     private static final double STALL_MOVE_IN = 0.3;
     private static final double STALL_SEC = 0.25;
     private static final double STALL_MIN_SEC = 0.5;
+    /** Speed for path 3 into the FLOWER, fraction of top speed (1.0 = full). */
     private static final double INTO_FLOWER_SPEED = 0.4;
+    /** After START, the launcher spins at least this long before the first shot (and before the robot moves). */
+    private static final double SPINUP_SEC = 2.0;
     /** Give up on a path after this long so a stuck robot still runs the rest of the auto. */
     private static final double PATH_TIMEOUT_SEC = 6.0;
 
@@ -53,9 +55,9 @@ public class AutoV6 extends LinearOpMode {
     private static final double INTAKE_POWER = 1.0;          // + = in
     private static final double TRANSFER_FEED_POWER = -0.8;  // - = up into the launcher
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
-    private static final double PRELOAD_AIM_OFFSET_DEG = 13.0;  // preload correction (20 was ~7 deg too far left)
-    private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at FLOWER 1: ~10 deg too far left
-    private static final double LAST_AIM_OFFSET_DEG = 10.0;     // last 4 shots (back at the shooting spot): ~10 deg too far right
+    private static final double PRELOAD_AIM_OFFSET_DEG = 13.0;  // preloads (20 was ~7 deg too far left); also used for both shots at spot 2
+    private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
+    private static final double LAST_AIM_OFFSET_DEG = 10.0;     // last shots, after path 7 at (47, 130)
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     private static final double RAMP_DOWN = 0.380;
     private static final double RAMP_UP = 1.0;   // same as the TeleOp
@@ -78,7 +80,7 @@ public class AutoV6 extends LinearOpMode {
     private double aimOffsetDeg = 0;
     /** Final path: hold the turret at 0 (front) for TeleOp instead of aiming. */
     private boolean turretToFront = false;
-    /** Every launch speed in this Auto times this. 0.95 = 5% slower than the speed table (was 0.91, raised a bit after field testing). */
+    /** Every launch speed in this Auto times this (1.0 = the speed table as is). */
     private static final double LAUNCH_SCALE = 1.0; // same as V5: 100% of FlywheelSpeedTable
     private double launchTps = LAUNCH_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
     /**
@@ -94,9 +96,9 @@ public class AutoV6 extends LinearOpMode {
     private boolean longRange = false;
     /** Flywheel.KP when this Auto started: used outside long range. */
     private double normalKp;
-    /** Once set (after shot 9), the launcher holds this speed instead of following distance (NaN = follow distance). */
+    /** If set, the launcher holds this speed instead of following distance. Never set in V6 (NaN = follow distance). */
     private double lockedTps = Double.NaN;
-    /** Pause before the last 4 shots so the robot and launcher settle. */
+    /** Pause before the last shots so the robot and launcher settle. */
     private static final double LAST_SHOT_PAUSE_SEC = 0.25;
     private double turretTarget = Double.NaN;
     private String step = "init";
@@ -129,7 +131,7 @@ public class AutoV6 extends LinearOpMode {
                 path4 = paths.path4(), path5 = paths.path5(), path6 = paths.path6(),
                 path7 = paths.path7(), park = paths.park();
 
-        // INIT: odometry only (nothing moves). Check the start pose on telemetry.
+        // INIT: odometry only (nothing moves). The pose shown is just what setPose() set: place the robot by hand.
         while (opModeInInit()) {
             follower.update();
             turret.update(); // wakes the Axon and takes "front" once its reading is steady
@@ -148,24 +150,29 @@ public class AutoV6 extends LinearOpMode {
 
         // START: everything on
         mechanismsOn = true;
-        flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from a FLOWER (same as the TeleOp)
+        flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from the GARDEN / a FLOWER (same as the TeleOp)
         intakeOn = true;
+        ElapsedTime sinceStart = new ElapsedTime();
 
         // 1. Wait for the red HIVE to tip, then shoot the preloads from the start
         waitForRedHive();
         limelight.stop();
+        // Launcher has been spinning since START: make sure it has had SPINUP_SEC before the first shot / moving
+        holdFor(SPINUP_SEC - sinceStart.seconds(), "1. Launcher spinning up");
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         shoot("1. Shooting preloads");
         aimOffsetDeg = 0;
 
-        // 2. Path 1 -> far wall FLOWER (ends against the wall: stop pushing once stalled), intake there
-        runPathUntilStalled(path1, "2. Path 1 -> far wall FLOWER");
-        holdFor(FLOWER_INTAKE_SEC, "2. Intaking at far wall FLOWER");
+        // 2. Path 1 -> GARDEN (ends against the wall: stop pushing once stalled), ramp DOWN and intake there
+        flowerServo.setPosition(RAMP_DOWN);                              // ramp DOWN to pull balls out of the GARDEN
+        runPathUntilStalled(path1, "2. Path 1 -> GARDEN");
+        holdFor(FLOWER_INTAKE_SEC, "2. Intaking from GARDEN");
+        flowerServo.setPosition(RAMP_UP);
 
-        // 3. Path 2 -> GARDEN shooting spot (64, 132), shoot
-        runPath(path2, "3. Path 2 -> GARDEN shooting spot");
+        // 3. Path 2 -> shooting spot 2 (64, 132), shoot
+        runPath(path2, "3. Path 2 -> shooting spot 2");
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
-        shoot("3. Shooting at GARDEN spot");
+        shoot("3. Shooting at spot 2");
         aimOffsetDeg = 0;
 
         // 4. Path 3 -> INTO the FLOWER (47, 130) slowly, like V5's first FLOWER: stop pushing once it's touching,
@@ -177,10 +184,10 @@ public class AutoV6 extends LinearOpMode {
         aimOffsetDeg = 0;
         flowerServo.setPosition(RAMP_UP);
 
-        // 5. Path 4 -> back to the GARDEN shooting spot, shoot
-        runPath(path4, "5. Path 4 -> GARDEN shooting spot");
+        // 5. Path 4 -> back to shooting spot 2, shoot
+        runPath(path4, "5. Path 4 -> shooting spot 2");
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
-        shoot("5. Shooting at GARDEN spot");
+        shoot("5. Shooting at spot 2");
         aimOffsetDeg = 0;
 
         // 6. Path 5 -> corner, then path 6 -> into the wall, intaking the whole way
@@ -215,7 +222,10 @@ public class AutoV6 extends LinearOpMode {
 
     // ======================= STEPS =======================
 
-    /** From the far wall the red tags face away until the HIVE tips, so the first red tag seen = it came down. */
+    /**
+     * Waits until the Limelight sees a red tag RED_TAG_CONFIRM_FRAMES loops in a row. Written for V5's far-wall start,
+     * where the red tags face away until the HIVE tips; from V6's audience-side start they may be visible before it.
+     */
     private void waitForRedHive() {
         ElapsedTime timer = new ElapsedTime();
         int frames = 0;
@@ -303,7 +313,7 @@ public class AutoV6 extends LinearOpMode {
                     last = now;
                     stillTimer.reset();
                 } else if (timer.seconds() > STALL_MIN_SEC && stillTimer.seconds() > STALL_SEC) {
-                    break; // up against the FLOWER
+                    break; // up against the wall / GARDEN / FLOWER
                 }
             }
         } finally {
