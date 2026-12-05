@@ -25,14 +25,14 @@ public class PathsV6 {
     private final Pose p2Control1 = P.of(15, 84, 0);
 
     // 1 in FURTHER into the red wall FLOWER than the visualizer file (was x 15.41; the robot faces -x / 180 there)
-    private final Pose p2End = P.of(53, 8, 90);
+    private final Pose p2End = P.of(64, 132, 90);
 
     // Path 3: red wall FLOWER -> shooting spot
-    private final Pose p3Control = P.of(50, 51, 0);
-    private final Pose p3End = P.of(11.25, 46.8, 180);
+    private final Pose p3Control = P.of(55, 95, 0);
+    private final Pose p3End = P.of(47, 130, 90);
 
     // Path 4: shooting spot -> corner (intake the corner balls on the way)
-    private final Pose p4Control1 = P.of(52.8, 48.4, 0);
+    private final Pose p4Control = P.of(52.8, 48.4, 0);
 
     private final Pose p4End = P.of(5.706834024559205, 10.892003897358878, 270);
 
@@ -49,19 +49,18 @@ public class PathsV6 {
         return Paths.curve(start, p1Control, p1End).linear(start, p1End);
     }
 
-    /* garden to shoot  */
+    /* garden to shoot2  */
     public Path path2() {
         return Paths.curve(p1End, p2Control1, p2End).linear(p1End, p2End);
     }
-
-    /* shoot to flower  */
+    /* shoot2 to flower  */
     public Path path3() {
         return Paths.curve(p2End, p3Control, p3End).constant(p3End);
     }
 
     /* flower to short  */
     public Path path4() {
-        return Paths.curve(p3End, p3Control, start).linear(p3End, start);
+        return Paths.curve(p3End, p3Control, p2End).linear(p3End, p2End);
     }
 
 
