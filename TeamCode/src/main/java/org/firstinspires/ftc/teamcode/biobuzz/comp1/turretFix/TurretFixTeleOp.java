@@ -34,7 +34,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
  *   RIGHT TRIGGER        - intake on / off            Y - flip intake direction
  *   LEFT BUMPER (hold)   - flower ramp DOWN (otherwise up)
  *   DPAD UP              - transfer feed speed slow <-> full
- *   DPAD DOWN            - launcher kP 0.00122 (start, tuned) -> 0.0015 -> 0.00162 -> 0.0018 -> 0.001
+ *   DPAD DOWN            - launcher kP 0.00082 (start, tuned) -> 0.0015 -> 0.00162 -> 0.0018 -> 0.001
  *   B / A / X            - launcher FIXED speed 1555 / 1605 / 1505 ticks/s (same button again = auto from distance)
  *   DPAD LEFT / RIGHT    - turn the turret by hand while auto aim is OFF (left = counter-clockwise)
  *
@@ -68,7 +68,7 @@ public class TurretFixTeleOp extends LinearOpMode {
     private static final double TRIGGER_DOWN = 0.5;
     private static final double FIXED_B_TPS = 1555, FIXED_A_TPS = 1605, FIXED_X_TPS = 1505;
     private static final double TRIM_STEP = 0.02;
-    private static final double[] KP_OPTIONS = {0.001, 0.00122, 0.0015, 0.00162, 0.0018};
+    private static final double[] KP_OPTIONS = {0.001, 0.00082, 0.0015, 0.00162, 0.0018};
 
     private DcMotor intake, transfer;
     private Servo flowerServo;
@@ -76,7 +76,7 @@ public class TurretFixTeleOp extends LinearOpMode {
     private boolean fullTransfer = true, intakeOn = false, rightTriggerWasDown = false, wasShooting = false;
     private double intakeDirection = 1, speedTrim = 1.0, fixedTps = Double.NaN;
     private double lowestWhileShootingTps = Double.NaN, launchTargetTps = FlywheelSpeedTable.DEFAULT_TPS;
-    private int kpIndex = 1; // starts at 0.00122 (tuned)
+    private int kpIndex = 1; // starts at 0.00082 (tuned)
 
     // ======================= STATE =======================
     private AxonTurretController turret;

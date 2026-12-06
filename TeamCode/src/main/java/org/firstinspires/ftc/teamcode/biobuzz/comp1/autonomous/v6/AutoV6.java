@@ -70,7 +70,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double DRIVE_MAX_SPEED_SCALE = 1.05;
     private double savedMaxForward = Double.NaN, savedMaxStrafe = Double.NaN;
     /** After START, the launcher spins at least this long before the first shot (and before the robot moves). */
-    private static final double SPINUP_SEC = 2.5; // was 2.0
+    private static final double SPINUP_SEC = 3.0; // was 2.5
     /** Give up on a path after this long so a stuck robot still runs the rest of the auto. */
     private static final double PATH_TIMEOUT_SEC = 6.0;
 
@@ -93,8 +93,8 @@ public class AutoV6 extends LinearOpMode {
     // Last shots, at path 7's end (30, 135): with +10 they still went too far RIGHT (robot's view), so 5 more left
     private static final double LAST_AIM_OFFSET_DEG = 23.0; // +20 was still ~3 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
-    protected static final double RAMP_DOWN = 0.380;
-    private static final double RAMP_UP = 1.0;   // same as the TeleOp
+    protected static final double RAMP_DOWN = 0.330;
+    private static final double RAMP_UP = 0.935;   // same as the TeleOp
     /** Ready to feed when the launcher is within this of its target and the turret within TURRET_READY_DEG. */
     private static final double AT_SPEED_FRACTION = 0.03;
     private static final double TURRET_READY_DEG = 1.0; // was 3 - wait for a tight aim before feeding
@@ -157,8 +157,12 @@ public class AutoV6 extends LinearOpMode {
      * ONE launcher speed for the WHOLE auto, ticks/s: every shot uses exactly this (no distance table, no per-shot
      * or long-range speed scales). Double.NaN = back to speed from distance.
      */
-    private static final double FIXED_LAUNCH_TPS = 1440;
+    private static final double FIXED_LAUNCH_TPS = 1441;
     private double lockedTps = FIXED_LAUNCH_TPS;
+    /** The LAST shots (from path 7's spot, further away) use FIXED_LAUNCH_TPS x this. */
+    private static final double LAST_FIXED_LAUNCH_SCALE = 1.0; // 1.05 = last shots 5% faster
+    /** Multiplies lockedTps (LAST_FIXED_LAUNCH_SCALE for the last shots, else 1). */
+    private double fixedLaunchScale = 1.0;
     /** Pause before the last shots so the robot and launcher settle. */
     private static final double LAST_SHOT_PAUSE_SEC = 0.25;
     /**
@@ -267,12 +271,14 @@ public class AutoV6 extends LinearOpMode {
         rampUpAtX = 19.0;
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
         shotLaunchScale = LAST_LAUNCH_EXTRA_SCALE;                       // and spun up to the faster speed on the way
+        fixedLaunchScale = LAST_FIXED_LAUNCH_SCALE;                      // +5%: the last spot is further
         runPath(path7, "6. Path 7 -> last shooting spot");
         rampUpAtX = Double.NaN;
         flowerServo.setPosition(RAMP_UP);                                // make sure it is up
         holdFor(LAST_SHOT_PAUSE_SEC, "6. Settling before the last shots");
         shoot("6. Last shots");
         shotLaunchScale = 1.0;
+        fixedLaunchScale = 1.0;
         aimOffsetDeg = 0;
 
         // 7. Park: intake off, turret to 0 (front) for TeleOp. Straight line from wherever the robot is, after ALL the
@@ -353,11 +359,11 @@ public class AutoV6 extends LinearOpMode {
         return false;
     }
 
-    /** Wait (briefly) until the launcher is at speed and the turret is on target, then feed for SHOOT_SEC. */
+    /** Wait (briefly, READY_TIMEOUT_SEC max) until the turret is on target - NOT the launcher - then feed for SHOOT_SEC. */
     protected void shoot(String status) {
         ElapsedTime timer = new ElapsedTime();
-        step = status + " (getting ready)";
-        while (running() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
+        step = status + " (waiting for the turret)";
+        while (running() && timer.seconds() < READY_TIMEOUT_SEC && !turretAimed()) { // launcher NOT waited for
             updateRobot();
             telemetry.update();
         }
@@ -369,6 +375,10 @@ public class AutoV6 extends LinearOpMode {
             telemetry.update();
         }
         feeding = false;
+    }
+
+    private boolean turretAimed() {
+        return !Double.isNaN(turretTarget) && Math.abs(turretTarget - turret.angleDeg()) <= TURRET_READY_DEG;
     }
 
     private boolean readyToShoot() {
@@ -436,8 +446,8 @@ public class AutoV6 extends LinearOpMode {
      */
     private void intakeWhileShooting(double seconds, String status) {
         ElapsedTime timer = new ElapsedTime();
-        step = status + " (getting ready)";
-        while (running() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
+        step = status + " (waiting for the turret)";
+        while (running() && timer.seconds() < READY_TIMEOUT_SEC && !turretAimed()) { // launcher NOT waited for
             updateRobot();
             telemetry.update();
         }
@@ -496,7 +506,7 @@ public class AutoV6 extends LinearOpMode {
         Flywheel.KP = longRange ? Math.max(LONG_RANGE_KP, normalKp) : normalKp;
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
-        launchTps = !Double.isNaN(lockedTps) ? lockedTps
+        launchTps = !Double.isNaN(lockedTps) ? lockedTps * fixedLaunchScale
                 : LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * shotLaunchScale * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
 

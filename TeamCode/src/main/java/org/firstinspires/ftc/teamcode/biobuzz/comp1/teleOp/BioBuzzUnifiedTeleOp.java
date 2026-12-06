@@ -69,8 +69,8 @@ public class BioBuzzUnifiedTeleOp extends LinearOpMode {
 
     private DcMotor intake, transfer;
     /** Flower ramp servo ("flowerServo"): UP all match, DOWN only while LEFT BUMPER is held. Measured positions. */
-    private static final double RAMP_UP = 1.0;
-    private static final double RAMP_DOWN = 0.380;
+    private static final double RAMP_UP = 0.935;
+    private static final double RAMP_DOWN = 0.330;
     private Servo flowerServo;
     /** launcher/advanced/Flywheel: kS + kV + kP, voltage compensation, full-power boost after each ball. */
     private final Flywheel flywheel = new Flywheel();

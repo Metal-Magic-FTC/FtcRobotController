@@ -96,8 +96,8 @@ public class AutoV5Blue extends LinearOpMode {
     private static final double FLOWER1_AIM_OFFSET_DEG = 10.0;   // red -10.0
     private static final double LAST_AIM_OFFSET_DEG = -5.0;      // red +5.0
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
-    private static final double RAMP_DOWN = 0.380;
-    private static final double RAMP_UP = 1.0;   // same as the TeleOp
+    private static final double RAMP_DOWN = 0.330;
+    private static final double RAMP_UP = 0.935;   // same as the TeleOp
     /** Ready to feed when the launcher is within this of its target and the turret within TURRET_READY_DEG. */
     private static final double AT_SPEED_FRACTION = 0.03;
     private static final double TURRET_READY_DEG = 1.0;

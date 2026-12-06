@@ -71,7 +71,7 @@ import java.util.List;
  *   B               - forget the pose and re-localize from the tags
  *   Y               - ODOMETRY RESET: robot pushed into the corner (RED: top-left facing DOWN, BLUE: bottom-right
  *                     facing UP), back + side against the walls. The Limelight keeps correcting it if it is on.
- *   BACK            - launch speed mode: AUTO (from distance) <-> MANUAL (preset / manual speed)
+ *   BACK            - launch speed mode: AUTO (from distance) <-> MANUAL (preset / manual speed) - starts MANUAL 1440
  *   DPAD RIGHT      - next launch speed PRESET (switches to MANUAL)
  *   DPAD UP / DOWN  - MANUAL: speed +/- 25 ticks/s.  AUTO: trim all auto speeds +/- 2%
  *   A               - turret auto aim on / off (on at start)
@@ -174,8 +174,8 @@ public class AryansTeleOpRed extends LinearOpMode {
 
     private DcMotor intake, transfer;
     /** Flower ramp servo ("flowerServo"): UP all match, DOWN only while LEFT BUMPER is held. Measured positions. */
-    private static final double RAMP_UP = 1.0;
-    private static final double RAMP_DOWN = 0.380;
+    private static final double RAMP_UP = 0.935;
+    private static final double RAMP_DOWN = 0.330;
     private Servo flowerServo;
     private final Flywheel launcher = new Flywheel();
     private boolean launcherReady = false;
@@ -185,12 +185,12 @@ public class AryansTeleOpRed extends LinearOpMode {
      * MANUAL launch speed presets, ticks/s (before LAUNCH_SCALE), cycled with gamepad2 dpad right. Same three speeds that
      * used to be on gamepad1 X / B / A.
      */
-    // New presets first (1400, 1432, 1450, 1470), then the old ones (1370, 1415, 1461) after them
-    private static final double[] PRESET_TPS = {1400, 1432, 1450, 1470, 1370, 1415, 1461};
+    // 1440 first (the default), then 1400, 1432, 1450, 1470, then the old ones (1370, 1415, 1461)
+    private static final double[] PRESET_TPS = {1440, 1400, 1432, 1450, 1470, 1370, 1415, 1461};
     /** gamepad2 dpad up/down step in MANUAL mode, ticks/s. */
     private static final double MANUAL_STEP_TPS = 25;
     /** false = AUTO speed from distance, true = MANUAL (preset / manual speed). gamepad2 BACK toggles. */
-    private boolean manualSpeed = false;
+    private boolean manualSpeed = true; // starts MANUAL at PRESET_TPS[0] = 1440
     private int presetIndex = 0;
     private double manualTps = PRESET_TPS[0];
     /**
@@ -219,8 +219,8 @@ public class AryansTeleOpRed extends LinearOpMode {
     private static final double NORMAL_BOOST_BELOW = 0.05, NORMAL_BOOST_EXIT = 0.015; // Flywheel's own defaults
     private boolean longRange = false;
     /** Launcher kP options (no button any more; kpIndex picks the one used). */
-    private static final double[] KP_OPTIONS = {0.001, 0.00122, 0.0015, 0.00162, 0.0018, 0.002};
-    private int kpIndex = 1; // 0.00122 (tuned)
+    private static final double[] KP_OPTIONS = {0.001, 0.00082, 0.0015, 0.00162, 0.0018, 0.002};
+    private int kpIndex = 1; // 0.00082 (tuned)
 
     private Follower follower;
     private Limelight3A limelight;
