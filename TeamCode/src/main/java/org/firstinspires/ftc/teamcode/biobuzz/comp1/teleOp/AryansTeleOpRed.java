@@ -185,13 +185,14 @@ public class AryansTeleOpRed extends LinearOpMode {
      * MANUAL launch speed presets, ticks/s (before LAUNCH_SCALE), cycled with gamepad2 dpad right. Same three speeds that
      * used to be on gamepad1 X / B / A.
      */
-    private static final double[] PRESET_TPS = {1370, 1415, 1461};
+    // New presets first (1400, 1432, 1450, 1470), then the old ones (1370, 1415, 1461) after them
+    private static final double[] PRESET_TPS = {1400, 1432, 1450, 1470, 1370, 1415, 1461};
     /** gamepad2 dpad up/down step in MANUAL mode, ticks/s. */
     private static final double MANUAL_STEP_TPS = 25;
     /** false = AUTO speed from distance, true = MANUAL (preset / manual speed). gamepad2 BACK toggles. */
     private boolean manualSpeed = false;
-    private int presetIndex = 1;
-    private double manualTps = PRESET_TPS[1];
+    private int presetIndex = 0;
+    private double manualTps = PRESET_TPS[0];
     /**
      * Every launch speed in this TeleOp (table AND fixed B/A/X) times this. 1.0 since 12/4: FlywheelSpeedTable now holds
      * the measured speeds themselves (was 0.91 on the old physics table: shots overshot).

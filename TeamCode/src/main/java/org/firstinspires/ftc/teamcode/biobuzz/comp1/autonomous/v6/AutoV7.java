@@ -29,10 +29,12 @@ public class AutoV7 extends AutoV6 {
 
     @Override
     protected void shootGardenBallsThenGoToFlower() {
+        shotLaunchScale = SECOND_LAUNCH_SCALE;                           // same 3% slower second shot as AutoV6
         runPath(toBottomShot, "3. GARDEN -> bottom shooting spot");
         aimOffsetDeg = BOTTOM_SHOT_AIM_OFFSET_DEG;
         shoot("3. Shooting into the BOTTOM cell (first tip)");
         aimOffsetDeg = 0;
+        shotLaunchScale = 1.0;
         flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
         runPath(bottomShotToFlower, "4. Bottom spot -> below the FLOWER");
     }
