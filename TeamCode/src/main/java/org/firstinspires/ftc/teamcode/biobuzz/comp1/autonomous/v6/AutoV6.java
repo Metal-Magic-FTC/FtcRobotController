@@ -46,6 +46,12 @@ public class AutoV6 extends LinearOpMode {
     private static final double STALL_MIN_SEC = 0.5;
     /** Speed for path 3 into the FLOWER, fraction of top speed (1.0 = full). */
     private static final double INTO_FLOWER_SPEED = 0.6; // was 0.4
+    /** Be parked by this many seconds after START, no matter what (the auto is 30 s). */
+    private static final double PARK_BY_SEC = 29.0;
+    /** Time budget for the straight-line park drive (~48 in from the last shooting spot). */
+    private static final double PARK_DRIVE_SEC = 2.0;
+    /** At this time every step is cut short and the robot drives to park. */
+    private static final double PARK_START_SEC = PARK_BY_SEC - PARK_DRIVE_SEC;
     /**
      * Auto V6 only: Pedro's max forward / strafe speed x this while the auto runs (1.05 = 5% higher), put back in
      * stopAll() because Constants is shared with the TeleOp and every other auto. The motors are already at full power,
@@ -107,6 +113,10 @@ public class AutoV6 extends LinearOpMode {
     private double shotLaunchScale = 1.0;
     /** While set: put the ramp UP once the robot's x reaches this (pulled out of the wall FLOWER). NaN = off. */
     private double rampUpAtX = Double.NaN;
+    /** Time since START (reset at START), for the park deadline. */
+    private final ElapsedTime sinceStart = new ElapsedTime();
+    /** True once the park drive has begun (the park deadline no longer cuts anything). */
+    private boolean parking = false;
     private double launchTps = LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
     /**
      * LONG RANGE (same as V5 / Aryan's TeleOp): past LONG_RANGE_IN the wheel dips more per ball, so there the launcher uses
@@ -154,7 +164,7 @@ public class AutoV6 extends LinearOpMode {
         PathsV6 paths = new PathsV6();
         Path path1 = paths.path1(), path2 = paths.path2(), path3Fast = paths.path3Fast(), path3Slow = paths.path3Slow(),
                 path5 = paths.path5(), path6 = paths.path6(),
-                path7 = paths.path7(), park = paths.park();
+                path7 = paths.path7();
 
         // INIT: odometry only (nothing moves). The pose shown is just what setPose() set: place the robot by hand.
         while (opModeInInit()) {
@@ -182,7 +192,7 @@ public class AutoV6 extends LinearOpMode {
         flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from the GARDEN / a FLOWER (same as the TeleOp)
         intakeOn = true;
         shotLaunchScale = PRELOAD_LAUNCH_EXTRA_SCALE; // first shot only: launcher 1% faster (spins up to it from START)
-        ElapsedTime sinceStart = new ElapsedTime();
+        sinceStart.reset();
 
         // 1. Wait for the red HIVE to tip, then shoot the preloads from the start
         waitForRedHive();
@@ -235,10 +245,14 @@ public class AutoV6 extends LinearOpMode {
         shoot("6. Last shots");
         aimOffsetDeg = 0;
 
-        // 7. Park: intake off, turret to 0 (front) for TeleOp
+        // 7. Park: intake off, turret to 0 (front) for TeleOp. Straight line from wherever the robot is: normally right
+        //    after the last shots, or at PARK_START_SEC if it's running late (every step above is cut short then).
+        parking = true;
+        feeding = false;
         intakeOn = false;
         turretToFront = true;
-        runPath(park, "7. Park");
+        flowerServo.setPosition(RAMP_UP);
+        runPath(paths.parkFrom(follower.pose()), String.format("7. Park (started at %.1f s)", sinceStart.seconds()));
 
         // Done: hold the park spot, everything else off
         mechanismsOn = false;
@@ -256,10 +270,15 @@ public class AutoV6 extends LinearOpMode {
      * Waits until the Limelight sees a red tag RED_TAG_CONFIRM_FRAMES loops in a row. Written for V5's far-wall start,
      * where the red tags face away until the HIVE tips; from V6's audience-side start they may be visible before it.
      */
+    /** Still OK to keep doing the current step: OpMode active, and either parking already or before PARK_START_SEC. */
+    private boolean running() {
+        return opModeIsActive() && (parking || sinceStart.seconds() < PARK_START_SEC);
+    }
+
     private void waitForRedHive() {
         ElapsedTime timer = new ElapsedTime();
         int frames = 0;
-        while (opModeIsActive() && frames < RED_TAG_CONFIRM_FRAMES && timer.seconds() < TIP_TIMEOUT_SEC) {
+        while (running() && frames < RED_TAG_CONFIRM_FRAMES && timer.seconds() < TIP_TIMEOUT_SEC) {
             frames = seesRedTag() ? frames + 1 : 0;
             step = String.format("1. Waiting for red HIVE to tip (%.1f s, red tag %d/%d)",
                     timer.seconds(), frames, RED_TAG_CONFIRM_FRAMES);
@@ -279,14 +298,14 @@ public class AutoV6 extends LinearOpMode {
     private void shoot(String status) {
         ElapsedTime timer = new ElapsedTime();
         step = status + " (getting ready)";
-        while (opModeIsActive() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
+        while (running() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
             updateRobot();
             telemetry.update();
         }
         feeding = true;
         step = status;
         timer.reset();
-        while (opModeIsActive() && timer.seconds() < SHOOT_SEC) {
+        while (running() && timer.seconds() < SHOOT_SEC) {
             updateRobot();
             telemetry.update();
         }
@@ -310,7 +329,7 @@ public class AutoV6 extends LinearOpMode {
         try {
             follower.follow(path);
             ElapsedTime timer = new ElapsedTime();
-            while (opModeIsActive() && follower.isBusy() && timer.seconds() < PATH_TIMEOUT_SEC) {
+            while (running() && follower.isBusy() && timer.seconds() < PATH_TIMEOUT_SEC) {
                 updateRobot();
                 telemetry.update();
             }
@@ -335,7 +354,7 @@ public class AutoV6 extends LinearOpMode {
             ElapsedTime timer = new ElapsedTime();
             ElapsedTime stillTimer = new ElapsedTime();
             Pose last = follower.pose();
-            while (opModeIsActive() && follower.isBusy() && timer.seconds() < PATH_TIMEOUT_SEC) {
+            while (running() && follower.isBusy() && timer.seconds() < PATH_TIMEOUT_SEC) {
                 updateRobot();
                 telemetry.update();
                 Pose now = follower.pose();
@@ -359,14 +378,14 @@ public class AutoV6 extends LinearOpMode {
     private void intakeWhileShooting(double seconds, String status) {
         ElapsedTime timer = new ElapsedTime();
         step = status + " (getting ready)";
-        while (opModeIsActive() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
+        while (running() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
             updateRobot();
             telemetry.update();
         }
         feeding = true;
         step = status;
         timer.reset();
-        while (opModeIsActive() && timer.seconds() < seconds) {
+        while (running() && timer.seconds() < seconds) {
             updateRobot();
             telemetry.update();
         }
@@ -377,7 +396,7 @@ public class AutoV6 extends LinearOpMode {
     private void holdFor(double seconds, String status) {
         step = status;
         ElapsedTime timer = new ElapsedTime();
-        while (opModeIsActive() && timer.seconds() < seconds) {
+        while (running() && timer.seconds() < seconds) {
             updateRobot();
             telemetry.update();
         }
