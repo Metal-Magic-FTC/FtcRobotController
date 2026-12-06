@@ -119,11 +119,13 @@ public class AutoV6 extends LinearOpMode {
     /** Extra launcher speed on top of LAUNCH_SCALE, for EVERY shot (1.02 = 2% faster). */
     private static final double LAUNCH_EXTRA_SCALE = 1.02;
     /** Extra launcher speed for the FIRST shot (preloads) only, on top of the two above (1.01 = 1% faster). */
-    private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.03; // preloads: the old +1% (1.01) then +2% more = ~1.03 (was 1.04 for a bit)
+    private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.01; // preloads: 2% less than 1.03 (1.03 x 0.98)
     /** Launcher scale for the current shot only (PRELOAD_LAUNCH_EXTRA_SCALE until the preloads are shot, then 1). */
     protected double shotLaunchScale = 1.0;
     /** Second shot (after the GARDEN; AutoV7's bottom-cell shot too): was ~3% too fast. */
-    protected static final double SECOND_LAUNCH_SCALE = 0.97;
+    protected static final double SECOND_LAUNCH_SCALE = 0.95; // 2% less than 0.97 (0.97 x 0.98)
+    /** Pause before the second shot so the robot settles after the drive. */
+    protected static final double SECOND_SHOT_PAUSE_SEC = 0.25;
     /**
      * Extra launcher speed for the LAST shots only (on top of LAUNCH_EXTRA_SCALE). With the +2.5% now on every speed
      * (FlywheelSpeedTable.SPEED_SCALE 1.025), 1.025 here makes the last shots +5% vs before that change.
@@ -135,7 +137,8 @@ public class AutoV6 extends LinearOpMode {
     private final ElapsedTime sinceStart = new ElapsedTime();
     /** True once the park drive has begun (the park deadline no longer cuts anything). */
     private boolean parking = false;
-    private double launchTps = LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
+    private double launchTps = Double.isNaN(FIXED_LAUNCH_TPS)
+            ? LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * FlywheelSpeedTable.DEFAULT_TPS : FIXED_LAUNCH_TPS;
     /**
      * LONG RANGE (same as V5 / Aryan's TeleOp): past LONG_RANGE_IN the wheel dips more per ball, so there the launcher uses
      * at least LONG_RANGE_KP, LONG_RANGE_SPEED_SCALE on the table speed, and a stronger dip boost.
@@ -150,7 +153,12 @@ public class AutoV6 extends LinearOpMode {
     /** Flywheel.KP when this Auto started: used outside long range. */
     private double normalKp;
     /** If set, the launcher holds this speed instead of following distance. Never set in V6 (NaN = follow distance). */
-    private double lockedTps = Double.NaN;
+    /**
+     * ONE launcher speed for the WHOLE auto, ticks/s: every shot uses exactly this (no distance table, no per-shot
+     * or long-range speed scales). Double.NaN = back to speed from distance.
+     */
+    private static final double FIXED_LAUNCH_TPS = 1440;
+    private double lockedTps = FIXED_LAUNCH_TPS;
     /** Pause before the last shots so the robot and launcher settle. */
     private static final double LAST_SHOT_PAUSE_SEC = 0.25;
     /**
@@ -303,6 +311,7 @@ public class AutoV6 extends LinearOpMode {
         shotLaunchScale = SECOND_LAUNCH_SCALE;                           // 3% slower (spins down to it on the way)
         runPath(step3ToShot, "3. Path 2 -> shooting spot 2");
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
+        holdFor(SECOND_SHOT_PAUSE_SEC, "3. Settling before the spot 2 shots");
         shoot("3. Shooting at spot 2");
         aimOffsetDeg = 0;
         shotLaunchScale = 1.0;
@@ -443,7 +452,7 @@ public class AutoV6 extends LinearOpMode {
     }
 
     /** Holds the end of the last path (the follower keeps holding) while everything keeps running. */
-    private void holdFor(double seconds, String status) {
+    protected void holdFor(double seconds, String status) {
         step = status;
         ElapsedTime timer = new ElapsedTime();
         while (running() && timer.seconds() < seconds) {

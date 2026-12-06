@@ -32,6 +32,7 @@ public class AutoV7 extends AutoV6 {
         shotLaunchScale = SECOND_LAUNCH_SCALE;                           // same 3% slower second shot as AutoV6
         runPath(toBottomShot, "3. GARDEN -> bottom shooting spot");
         aimOffsetDeg = BOTTOM_SHOT_AIM_OFFSET_DEG;
+        holdFor(SECOND_SHOT_PAUSE_SEC, "3. Settling before the bottom-cell shots");
         shoot("3. Shooting into the BOTTOM cell (first tip)");
         aimOffsetDeg = 0;
         shotLaunchScale = 1.0;

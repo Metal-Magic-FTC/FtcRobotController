@@ -102,6 +102,13 @@ public class AutoV5 extends LinearOpMode {
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     private static final double RAMP_DOWN = 0.380;
     private static final double RAMP_UP = 1.0;   // same as the TeleOp
+    /**
+     * The ramp stays UP from START (so it can't hit the alliance partner) and drops when the robot gets within
+     * RAMP_DROP_RADIUS_IN of this point on path 1, on the way to the first FLOWER (path 1 passes 2 in from it).
+     */
+    private static final double RAMP_DROP_X = 37.1, RAMP_DROP_Y = 117.5, RAMP_DROP_RADIUS_IN = 4.0;
+    /** True while waiting to drop the ramp at RAMP_DROP_X / Y. */
+    private boolean rampDropPending = false;
     /** Ready to feed when the launcher is within this of its target and the turret within TURRET_READY_DEG. */
     private static final double AT_SPEED_FRACTION = 0.03;
     private static final double TURRET_READY_DEG = 1.0; // was 3 - wait for a tight aim before feeding
@@ -211,7 +218,7 @@ public class AutoV5 extends LinearOpMode {
         started = true;
         ElapsedTime sinceStart = new ElapsedTime();
         speedBoost = PRELOAD_SPEED_SCALE;                                // preloads +1% (spins up to it from START, as AutoV6)
-        flowerServo.setPosition(RAMP_DOWN);                              // 1. ramp down right away
+        flowerServo.setPosition(RAMP_UP);                                // 1. ramp UP (clear of the alliance partner)
         intakeOn = true;
 
         waitForRedHive();                                                // 1. wait for the tip
@@ -228,7 +235,12 @@ public class AutoV5 extends LinearOpMode {
         aimOffsetDeg = 0;
 
         speedBoost = EARLY_SHOTS_SPEED_SCALE;                            // FLOWER 1 shots (1.0 = AutoV6 speeds)
+        rampDropPending = true;                                          // ramp drops on path 1 at (37.1, 117.5)
         runPath(path1, "3. Path 1 -> in front of far wall FLOWER");       // 3.
+        if (rampDropPending) {                                           // never got close enough: drop it now
+            rampDropPending = false;
+            flowerServo.setPosition(RAMP_DOWN);
+        }
 
         // The end of this path is ~2 in INSIDE the FLOWER, so the robot can never reach it. Stop as soon as the robot
         // stops moving (it's touching the FLOWER) and hold THAT spot - otherwise the follower keeps ramming forward
@@ -407,6 +419,10 @@ public class AutoV5 extends LinearOpMode {
         Pose pose = follower.pose();
         turret.updateHeading(pose.heading());
         goal.update(pose.y());
+        if (rampDropPending && Math.hypot(pose.x() - RAMP_DROP_X, pose.y() - RAMP_DROP_Y) <= RAMP_DROP_RADIUS_IN) {
+            rampDropPending = false;
+            flowerServo.setPosition(RAMP_DOWN); // on path 1, at the drop point: ramp DOWN for the first FLOWER
+        }
 
         if (!mechanismsOn) {
             if (turretToFront) turret.holdDeg(0); // parked: keep the turret locked at front for TeleOp
