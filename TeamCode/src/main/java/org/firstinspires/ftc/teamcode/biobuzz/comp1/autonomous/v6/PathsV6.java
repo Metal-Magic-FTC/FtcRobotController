@@ -38,7 +38,7 @@ public class PathsV6 {
     // Path 3 is split: full speed to 10 in below the FLOWER, then a slow straight push into it
     private final Pose p3Approach = P.of(47, 120, 90);
     // Path 7: control point 10 in straight behind the wall FLOWER spot, so it pulls straight back out first
-    private final Pose p7BackOut = P.of(20, 47.5, 0); // was x 19: moved with p6End
+    private final Pose p7BackOut = P.of(19, 47.5, 0);
 
     // Control point shared by path 5 and path 7
     private final Pose p5Control = P.of(26.5, 95, 0);
@@ -48,12 +48,11 @@ public class PathsV6 {
 
 
     // Path 6 end: 2 in further from the wall FLOWER than before (was x = 7, which rammed into it)
-    private final Pose p6End = P.of(10, 47.5, 180); // was y 46.5: 1 in to the robot's right; was x 9
+    private final Pose p6End = P.of(9, 47.5, 180); // was y 46.5: 1 in to the robot's right
 
-    // Park: a straight line from wherever the robot is. From the last shooting spot (47, 130) it stays well left of /
-    // above the red HIVE's frame (x >= 47, y = 52..92) and below the FLOWER. 12 in to the robot's right (heading
-    // 125 -> right is 35 deg) of the old spot (13.4, 96.15) from "yeehw.pp (2).json".
-    private final Pose parkEnd = P.of(23.23, 103.03, 125);
+    // Park (end from "yeehw.pp (2).json"): a straight line from wherever the robot is. From the last shooting spot
+    // (47, 130) it stays well left of / above the red HIVE's frame (x >= 47, y = 52..92) and below the FLOWER.
+    private final Pose parkEnd = P.of(13.400270105717619, 96.15005452351028, 125);
 
     /*start to garden*/
     public Path path1() {
