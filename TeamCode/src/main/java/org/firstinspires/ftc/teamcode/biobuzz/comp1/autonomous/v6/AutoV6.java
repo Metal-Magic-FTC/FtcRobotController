@@ -42,7 +42,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double CORNER_INTAKE_SEC = 0.3; // was 0.5
     /** runPathUntilStalled: "stopped" = moved less than STALL_MOVE_IN for STALL_SEC (checked after STALL_MIN_SEC). */
     private static final double STALL_MOVE_IN = 0.3;
-    private static final double STALL_SEC = 0.25;
+    private static final double STALL_SEC = 0.15; // was 0.25
     private static final double STALL_MIN_SEC = 0.5;
     /** Speed for path 3 into the FLOWER, fraction of top speed (1.0 = full). */
     private static final double INTO_FLOWER_SPEED = 0.4;
@@ -137,7 +137,7 @@ public class AutoV6 extends LinearOpMode {
 
         // Build the paths during INIT so START is instant
         PathsV6 paths = new PathsV6();
-        Path path1 = paths.path1(), path2 = paths.path2(), path3 = paths.path3(),
+        Path path1 = paths.path1(), path2 = paths.path2(), path3Fast = paths.path3Fast(), path3Slow = paths.path3Slow(),
                 path5 = paths.path5(), path6 = paths.path6(),
                 path7 = paths.path7(), park = paths.park();
 
@@ -188,7 +188,8 @@ public class AutoV6 extends LinearOpMode {
         // 4. Path 3 -> INTO the FLOWER (47, 130) slowly, like V5's first FLOWER: stop pushing once it's touching,
         //    then intake AND shoot together (balls go straight through to the launcher)
         flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
-        runPathUntilStalled(path3, "4. Path 3 -> into the FLOWER (slow)", INTO_FLOWER_SPEED);
+        runPath(path3Fast, "4. Path 3 -> below the FLOWER (full speed)");
+        runPathUntilStalled(path3Slow, "4. Path 3 -> into the FLOWER (slow)", INTO_FLOWER_SPEED);
         aimOffsetDeg = FLOWER1_AIM_OFFSET_DEG;
         intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4. Intaking + shooting at FLOWER");
         aimOffsetDeg = 0;
