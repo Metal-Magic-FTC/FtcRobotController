@@ -35,6 +35,10 @@ public class PathsV6 {
     // Path 3: shooting spot 2 -> into the FLOWER (end is ~1 in inside the FLOWER, so it is driven until stalled)
     private final Pose p3Control = P.of(55, 95, 0);
     private final Pose p3End = P.of(47, 130, 90);
+    // Path 3 is split: full speed to 10 in below the FLOWER, then a slow straight push into it
+    private final Pose p3Approach = P.of(47, 120, 90);
+    // Path 7: control point 10 in straight behind the wall FLOWER spot, so it pulls straight back out first
+    private final Pose p7BackOut = P.of(19, 46.5, 0);
 
     // Control point shared by path 5 and path 7
     private final Pose p5Control = P.of(26.5, 95, 0);
@@ -63,8 +67,13 @@ public class PathsV6 {
                 .linear(p1End, p2End);
     }
     /* shoot2 to flower  */
-    public Path path3() {
-        return Paths.curve(p2End, p3Control, p3End).constant(p3End);
+    public Path path3Fast() {
+        return Paths.curve(p2End, p3Control, p3Approach).constant(p3End);
+    }
+
+    /* last 10 in straight into the FLOWER (driven slowly until stalled) */
+    public Path path3Slow() {
+        return Paths.line(p3Approach, p3End).constant(p3End);
     }
 
     /* FLOWER to corner (there is no path 4: the robot goes straight from the FLOWER to the corner) */
@@ -78,7 +87,7 @@ public class PathsV6 {
     }
     /* wall FLOWER to the path 3 FLOWER spot (last shots) */
     public Path path7() {
-        return Paths.curve(p6End, p5Control, p3End).linear(p6End, p3End);
+        return Paths.curve(p6End, p7BackOut, p5Control, p3End).linear(p6End, p3End);
     }
 
 
