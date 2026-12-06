@@ -186,11 +186,30 @@ public final class HiveTagGeometry {
      * Limelight camera space: +x right, +y down, +z out of the lens (meters).
      */
     public static List<TagObservation> readTags(LLResult result) {
+        return readTags(result, false);
+    }
+
+    /**
+     * BLUE ALLIANCE: the field is ROTATED 180 deg about its center for blue (not mirrored), so a blue OpMode can run the
+     * red code unchanged - odometry, paths and aiming are all relative to the robot's own start - as long as every tag
+     * is read as the tag at the same spot on the rotated field. Under that rotation each blue tag lands exactly on a red
+     * tag 8 IDs lower (and red on blue 8 higher): 38<->30 ... 41<->33 (blue audience <-> red scoring) and 42<->34 ...
+     * 45<->37 (blue scoring <-> red audience), matching the hive X (59.25 <-> 84.75), the cell side and the tag order.
+     */
+    public static int rotatedTagId(int id) {
+        if (id >= 30 && id <= 37) return id + 8;
+        if (id >= 38 && id <= 45) return id - 8;
+        return id;
+    }
+
+    /** readTags for an alliance: blueAlliance = true swaps every tag ID with rotatedTagId (see above). */
+    public static List<TagObservation> readTags(LLResult result, boolean blueAlliance) {
         List<TagObservation> out = new ArrayList<>();
         if (result == null || !result.isValid() || result.getStaleness() > MAX_STALENESS_MS) return out;
 
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
-            TagInfo info = lookup(tag.getFiducialId());
+            int id = tag.getFiducialId();
+            TagInfo info = lookup(blueAlliance ? rotatedTagId(id) : id);
             if (info == null) continue;
             Pose3D camPose = tag.getTargetPoseCameraSpace();
             if (camPose == null) continue;
