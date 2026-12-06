@@ -79,6 +79,21 @@ public class AryanAxonTurret {
 
     private double targetDeg = 0;
     private double lastError = Double.NaN, errorRate = 0, lastPower = 0;
+    // ---- Per-OpMode overrides (NaN = use the shared AxonTurretController value). The TeleOp sets these; Autos don't. ----
+    /** Stop correcting inside this error, degrees (shared: TOLERANCE_DEG). */
+    public double toleranceDegOverride = Double.NaN;
+    /** Damping gain (shared: KD). */
+    public double kdOverride = Double.NaN;
+    /** Smoothing of the error's rate for D, 0..1 (lower = smoother). Shared default 0.3. */
+    public double errorRateSmoothing = 0.3;
+    /**
+     * REST ZONE: once a STILL target is reached (within the tolerance) the turret rests at 0 power and does not move
+     * again until the error grows past this many degrees. Stops it hunting back and forth on encoder noise and the
+     * servo's dead-zone push. NaN = off (correct whenever outside the tolerance).
+     */
+    public double restExitDeg = Double.NaN;
+    private boolean resting = false;
+
     /** Each term can be switched off to tune them one at a time (the tuner does this). */
     public boolean useP = true, useD = true, useV = true, useS = true;
     private double p, d, v, s; // last terms, for telemetry
@@ -255,11 +270,22 @@ public class AryanAxonTurret {
      */
     private void drive(double target, double targetRateDps) {
         double error = target - angle;
-        if (!Double.isNaN(lastError)) errorRate += 0.3 * ((error - lastError) / loopDt - errorRate);
+        if (!Double.isNaN(lastError)) errorRate += errorRateSmoothing * ((error - lastError) / loopDt - errorRate);
         lastError = error;
-        double outside = Math.abs(error) - AxonTurretController.TOLERANCE_DEG;
+        double tolerance = Double.isNaN(toleranceDegOverride) ? AxonTurretController.TOLERANCE_DEG : toleranceDegOverride;
+        double kd = Double.isNaN(kdOverride) ? AxonTurretController.KD : kdOverride;
+        // REST ZONE (if on): a still target that was reached stays "reached" until the error passes restExitDeg
+        boolean stillTarget = Math.abs(targetRateDps) < 2.0;
+        if (Double.isNaN(restExitDeg) || !stillTarget || Math.abs(error) > restExitDeg) resting = false;
+        if (!Double.isNaN(restExitDeg) && stillTarget && Math.abs(error) <= tolerance) resting = true;
+        if (resting) {
+            p = d = v = s = 0;
+            setPower(0);
+            return;
+        }
+        double outside = Math.abs(error) - tolerance;
         p = useP && outside > 0 ? Math.signum(error) * AxonTurretController.KP * outside : 0;
-        d = useD && outside > 0 ? AxonTurretController.KD * errorRate : 0;
+        d = useD && outside > 0 ? kd * errorRate : 0;
         v = useV && Math.abs(targetRateDps) >= 2.0 ? AxonTurretController.KV * targetRateDps : 0;
         // DEADBAND: the Axon ignores anything below KS_LEFT / KS_RIGHT, so every real command is pushed past it.
         // (Inside the tolerance with a still target the command is 0 and the turret rests.)

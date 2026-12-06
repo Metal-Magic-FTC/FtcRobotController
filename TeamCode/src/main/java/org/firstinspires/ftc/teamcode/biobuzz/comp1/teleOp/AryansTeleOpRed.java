@@ -88,6 +88,11 @@ public class AryansTeleOpRed extends LinearOpMode {
         return false;
     }
 
+    /** The "NO BATT COMP" subclasses return false: the launcher gets no battery-voltage compensation. */
+    protected boolean launcherVoltageCompensation() {
+        return true;
+    }
+
     // ======================= VISION LOCALIZATION (tune) =======================
     private static final long MAX_STALENESS_MS = 100;
     /** Ignore tags farther than this (3D solve gets noisy). */
@@ -113,6 +118,11 @@ public class AryansTeleOpRed extends LinearOpMode {
 
 
     // ======================= TURRET FAILSAFE (gamepad2) =======================
+    /** TeleOp-only turret tuning (see where the turret is created). Shared values: tolerance 0.5, KD 0.00009, 0.3. */
+    private static final double TELEOP_TURRET_TOLERANCE_DEG = 1.0;
+    private static final double TELEOP_TURRET_REST_EXIT_DEG = 2.0;
+    private static final double TELEOP_TURRET_KD = 0.00006;
+    private static final double TELEOP_TURRET_D_SMOOTHING = 0.15;
     /** gamepad2 left stick X beyond this = manual turret override. */
     private static final double TURRET_OVERRIDE_DEADBAND = 0.15;
     /** gamepad2 LB / RB / Y / re-zero: hold at holdDeg until A turns auto aim back on. */
@@ -186,7 +196,9 @@ public class AryansTeleOpRed extends LinearOpMode {
      * Every launch speed in this TeleOp (table AND fixed B/A/X) times this. 1.0 since 12/4: FlywheelSpeedTable now holds
      * the measured speeds themselves (was 0.91 on the old physics table: shots overshot).
      */
-    private static final double LAUNCH_SCALE = 0.96; // 4% slower everywhere (was 1.0)
+    private static final double LAUNCH_SCALE = 1.0; // same as AutoV6 (was 0.965)
+    /** Extra launcher speed on every shot, same as AutoV6's LAUNCH_EXTRA_SCALE (1.02 = 2% faster). */
+    private static final double LAUNCH_EXTRA_SCALE = 1.02;
     /** AUTO mode trim on gamepad2 dpad up/down (MANUAL mode uses manualTps instead). */
     private static final double TRIM_STEP = 0.02;
     private double speedTrim = 1.0; // table is calibrated on the 1520 wall shot now (was 1.03)
@@ -283,6 +295,14 @@ public class AryansTeleOpRed extends LinearOpMode {
     @Override
     public void runOpMode() {
         turret = new AryanAxonTurret(hardwareMap); // ZEROES the turret here: it must face the FRONT at INIT
+        // TELEOP-ONLY turret tuning (the Autos keep the shared AxonTurretController gains): it was wobbling when it
+        // should be still - a 0.5 deg band is about the size of the encoder noise, and every correction is at least
+        // the servo's dead-zone push (0.073), so it hunted back and forth. Rest inside 1 deg, don't restart until 2 deg
+        // off, and softer / smoother damping.
+        turret.toleranceDegOverride = TELEOP_TURRET_TOLERANCE_DEG;
+        turret.restExitDeg = TELEOP_TURRET_REST_EXIT_DEG;
+        turret.kdOverride = TELEOP_TURRET_KD;
+        turret.errorRateSmoothing = TELEOP_TURRET_D_SMOOTHING;
         initMechanisms();
 
         telemetry.addLine("Calibrating Pinpoint - keep the robot STILL");
@@ -413,6 +433,7 @@ public class AryansTeleOpRed extends LinearOpMode {
         transfer.setDirection(DcMotorSimple.Direction.FORWARD);
 
         launcher.init(hardwareMap); // "launchMotor", direction from LauncherConstants
+        launcher.setVoltageCompensation(launcherVoltageCompensation());
         launcher.stopMotors();
         launcherReady = true;
     }
@@ -471,8 +492,8 @@ public class AryansTeleOpRed extends LinearOpMode {
         Flywheel.KP = longRange ? Math.max(LONG_RANGE_KP, KP_OPTIONS[kpIndex]) : KP_OPTIONS[kpIndex];
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
-        launchTargetTps = manualSpeed ? LAUNCH_SCALE * manualTps
-                : LAUNCH_SCALE * speedTrim * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0)
+        launchTargetTps = manualSpeed ? FlywheelSpeedTable.SPEED_SCALE * LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * manualTps
+                : LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * speedTrim * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0)
                         * FlywheelSpeedTable.velocityFor(shotDistanceIn);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTargetTps)); // must run every loop
     }
