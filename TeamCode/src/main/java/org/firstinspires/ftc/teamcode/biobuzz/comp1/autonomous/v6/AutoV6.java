@@ -62,6 +62,8 @@ public class AutoV6 extends LinearOpMode {
     private static final double AIM_EXTRA_LEFT_DEG = 11.0;
     /** Another correction on top of the ones above, added to EVERY shot, degrees (+ = further LEFT). */
     private static final double AIM_EXTRA_LEFT_2_DEG = 3.5;
+    /** Another correction on top of the ones above, added to EVERY shot, degrees (+ = further LEFT). */
+    private static final double AIM_EXTRA_LEFT_3_DEG = 2.5;
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for the shot at spot 2
     private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
@@ -391,7 +393,7 @@ public class AutoV6 extends LinearOpMode {
         }
 
         turretTarget = turretToFront ? turret.holdDeg(0)
-                : turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y(), AIM_TRIM_DEG - AIM_EXTRA_RIGHT_DEG + AIM_EXTRA_LEFT_DEG + AIM_EXTRA_LEFT_2_DEG + aimOffsetDeg);
+                : turret.aimAt(pose.x(), pose.y(), pose.heading(), goal.x(), goal.y(), AIM_TRIM_DEG - AIM_EXTRA_RIGHT_DEG + AIM_EXTRA_LEFT_DEG + AIM_EXTRA_LEFT_2_DEG + AIM_EXTRA_LEFT_3_DEG + aimOffsetDeg);
 
         // Launcher speed from the turret-to-cell distance (same table as the TeleOp)
         double h = pose.heading();
