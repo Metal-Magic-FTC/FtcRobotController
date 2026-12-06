@@ -54,6 +54,11 @@ public class Flywheel {
     private double voltage = NOMINAL_VOLTAGE;
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private boolean boosting = false;
+    /**
+     * Battery-voltage compensation for the controller (setMotorRPM): power x NOMINAL_VOLTAGE / battery. ON by default;
+     * the "NO BATT COMP" OpModes turn it off, so the kS / kV / kP power goes to the motor as is.
+     */
+    private boolean voltageCompensation = true;
     private double lastPower = 0;
 
     public void init(HardwareMap hardwareMap) {
@@ -80,6 +85,14 @@ public class Flywheel {
     /** "12 V power": scaled up as the battery drops so the wheel behaves the same. Used by the tuners. */
     public void setCompensatedPower(double power12v) {
         setMotorPower(power12v * NOMINAL_VOLTAGE / batteryVoltage());
+    }
+
+    public void setVoltageCompensation(boolean on) {
+        voltageCompensation = on;
+    }
+
+    public boolean voltageCompensation() {
+        return voltageCompensation;
     }
 
     public void stopMotors() {
@@ -110,7 +123,8 @@ public class Flywheel {
         }
         double feedForward = KV * targetRpm + KS;
         double feedBack = KP * error;
-        setCompensatedPower(feedForward + feedBack);
+        if (voltageCompensation) setCompensatedPower(feedForward + feedBack);
+        else setMotorPower(feedForward + feedBack);
     }
 
     // ======================= STATE =======================

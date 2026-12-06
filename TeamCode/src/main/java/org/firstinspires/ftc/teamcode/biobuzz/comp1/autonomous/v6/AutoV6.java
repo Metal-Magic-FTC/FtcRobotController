@@ -31,6 +31,11 @@ public class AutoV6 extends LinearOpMode {
         return false;
     }
 
+    /** The "NO BATT COMP" subclasses return false: the launcher gets no battery-voltage compensation. */
+    protected boolean launcherVoltageCompensation() {
+        return true;
+    }
+
     // ======================= TIMING (tune) =======================
     /** Wait this long for the HIVE to tip, then go anyway. POSITIVE_INFINITY = wait as long as it takes. */
     private static final double TIP_TIMEOUT_SEC = Double.POSITIVE_INFINITY;
@@ -85,9 +90,10 @@ public class AutoV6 extends LinearOpMode {
     /** Turret aim corrections from field testing, degrees (+ = further LEFT). */
     private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for the shot at spot 2
     private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
-    private static final double LAST_AIM_OFFSET_DEG = 10.0;     // last shots, after path 7 at (47, 130)
+    // Last shots, at path 7's end (30, 135): with +10 they still went too far RIGHT (robot's view), so 5 more left
+    private static final double LAST_AIM_OFFSET_DEG = 20.0; // +15 was still a bit too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
-    private static final double RAMP_DOWN = 0.380;
+    protected static final double RAMP_DOWN = 0.380;
     private static final double RAMP_UP = 1.0;   // same as the TeleOp
     /** Ready to feed when the launcher is within this of its target and the turret within TURRET_READY_DEG. */
     private static final double AT_SPEED_FRACTION = 0.03;
@@ -97,7 +103,7 @@ public class AutoV6 extends LinearOpMode {
     private AryanAxonTurret turret;
     private Flywheel launcher;
     private DcMotor intake, transfer;
-    private Servo flowerServo;
+    protected Servo flowerServo;
     private Limelight3A limelight;
     private RedHiveGoal goal;
 
@@ -105,7 +111,7 @@ public class AutoV6 extends LinearOpMode {
     private boolean feeding = false;
     private boolean mechanismsOn = false;
     /** Added to the turret aim while it is set (degrees, + = left). */
-    private double aimOffsetDeg = 0;
+    protected double aimOffsetDeg = 0;
     /** Final path: hold the turret at 0 (front) for TeleOp instead of aiming. */
     private boolean turretToFront = false;
     /** Every launch speed in this Auto times this (1.0 = the speed table as is). */
@@ -113,9 +119,14 @@ public class AutoV6 extends LinearOpMode {
     /** Extra launcher speed on top of LAUNCH_SCALE, for EVERY shot (1.02 = 2% faster). */
     private static final double LAUNCH_EXTRA_SCALE = 1.02;
     /** Extra launcher speed for the FIRST shot (preloads) only, on top of the two above (1.01 = 1% faster). */
-    private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.01;
+    private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.04; // preloads: +4% on top of LAUNCH_EXTRA_SCALE (was +1%)
     /** Launcher scale for the current shot only (PRELOAD_LAUNCH_EXTRA_SCALE until the preloads are shot, then 1). */
     private double shotLaunchScale = 1.0;
+    /**
+     * Extra launcher speed for the LAST shots only (on top of LAUNCH_EXTRA_SCALE). With the +2.5% now on every speed
+     * (FlywheelSpeedTable.SPEED_SCALE 1.025), 1.025 here makes the last shots +5% vs before that change.
+     */
+    private static final double LAST_LAUNCH_EXTRA_SCALE = 1.025;
     /** While set: put the ramp UP once the robot's x reaches this (pulled out of the wall FLOWER). NaN = off. */
     private double rampUpAtX = Double.NaN;
     /** Time since START (reset at START), for the park deadline. */
@@ -140,6 +151,11 @@ public class AutoV6 extends LinearOpMode {
     private double lockedTps = Double.NaN;
     /** Pause before the last shots so the robot and launcher settle. */
     private static final double LAST_SHOT_PAUSE_SEC = 0.25;
+    /**
+     * From this time after START the turret goes to 0 (front) and stays there, whatever the auto is still doing, so it is
+     * already AT front when the auto ends (TeleOp takes "front" from where the turret is at its INIT). 1.5 s to swing.
+     */
+    private static final double TURRET_FRONT_AT_SEC = 28.5;
     private double turretTarget = Double.NaN;
     private String step = "init";
 
@@ -153,6 +169,7 @@ public class AutoV6 extends LinearOpMode {
 
         launcher = new Flywheel();
         launcher.init(hardwareMap);
+        launcher.setVoltageCompensation(launcherVoltageCompensation());
         intake = hardwareMap.dcMotor.get("intakeMotor");
         intake.setDirection(DcMotorSimple.Direction.FORWARD);
         intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -167,6 +184,7 @@ public class AutoV6 extends LinearOpMode {
 
         // Build the paths during INIT so START is instant
         PathsV6 paths = new PathsV6();
+        buildStep3Paths(paths); // during INIT, so START is instant
         Path path1 = paths.path1(), path2 = paths.path2(), path3Fast = paths.path3Fast(), path3Slow = paths.path3Slow(),
                 path5 = paths.path5(), path6 = paths.path6(),
                 path7 = paths.path7();
@@ -215,16 +233,11 @@ public class AutoV6 extends LinearOpMode {
         holdFor(FLOWER_INTAKE_SEC, "2. Intaking from GARDEN");
         flowerServo.setPosition(RAMP_UP);
 
-        // 3. Path 2 -> shooting spot 2 (70, 128) through the gap between the HIVE and the FLOWER, shoot
-        runPath(path2, "3. Path 2 -> shooting spot 2");
-        aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
-        shoot("3. Shooting at spot 2");
-        aimOffsetDeg = 0;
+        // 3. Shoot the GARDEN balls, then drive to just below the FLOWER (AutoV7 overrides this step)
+        shootGardenBallsThenGoToFlower();
 
         // 4. Path 3 -> INTO the FLOWER (47, 130) slowly, like V5's first FLOWER: stop pushing once it's touching,
         //    then intake AND shoot together (balls go straight through to the launcher)
-        flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
-        runPath(path3Fast, "4. Path 3 -> below the FLOWER (full speed)");
         runPathUntilStalled(path3Slow, "4. Path 3 -> into the FLOWER (slow)", INTO_FLOWER_SPEED);
         aimOffsetDeg = FLOWER1_AIM_OFFSET_DEG;
         intakeWhileShooting(FLOWER_INTAKE_SEC + FLOWER_FEED_EXTRA_SEC, "4. Intaking + shooting at FLOWER");
@@ -243,15 +256,17 @@ public class AutoV6 extends LinearOpMode {
         //    wall FLOWER and goes UP once the robot is 10 in out (x = 19, path 7's back-out point)
         rampUpAtX = 19.0;
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
+        shotLaunchScale = LAST_LAUNCH_EXTRA_SCALE;                       // and spun up to the faster speed on the way
         runPath(path7, "6. Path 7 -> last shooting spot");
         rampUpAtX = Double.NaN;
         flowerServo.setPosition(RAMP_UP);                                // make sure it is up
         holdFor(LAST_SHOT_PAUSE_SEC, "6. Settling before the last shots");
         shoot("6. Last shots");
+        shotLaunchScale = 1.0;
         aimOffsetDeg = 0;
 
-        // 7. Park: intake off, turret to 0 (front) for TeleOp. Straight line from wherever the robot is: normally right
-        //    after the last shots, or at PARK_START_SEC if it's running late (every step above is cut short then).
+        // 7. Park: intake off, turret to 0 (front) for TeleOp. Straight line from wherever the robot is, after ALL the
+        //    last shots (no forced park deadline any more - see running()).
         parking = true;
         feeding = false;
         intakeOn = false;
@@ -269,15 +284,41 @@ public class AutoV6 extends LinearOpMode {
         stopAll();
     }
 
+    // ======================= STEP 3 (AutoV7 overrides) =======================
+    private Path step3ToShot, step3ToFlower;
+
+    /** Builds step 3's paths during INIT. AutoV6: path 2 to shooting spot 2, then path 3 (fast part). */
+    protected void buildStep3Paths(PathsV6 paths) {
+        step3ToShot = paths.path2();
+        step3ToFlower = paths.path3Fast();
+    }
+
+    /**
+     * Step 3, after intaking at the GARDEN: AutoV6 drives path 2 to shooting spot 2 (top half, shoots into the TOP
+     * cell), then path 3's fast part to just below the FLOWER with the ramp DOWN.
+     */
+    protected void shootGardenBallsThenGoToFlower() {
+        runPath(step3ToShot, "3. Path 2 -> shooting spot 2");
+        aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
+        shoot("3. Shooting at spot 2");
+        aimOffsetDeg = 0;
+        flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
+        runPath(step3ToFlower, "4. Path 3 -> below the FLOWER (full speed)");
+    }
+
     // ======================= STEPS =======================
 
     /**
      * Waits until the Limelight sees a red tag RED_TAG_CONFIRM_FRAMES loops in a row. Written for V5's far-wall start,
      * where the red tags face away until the HIVE tips; from V6's audience-side start they may be visible before it.
      */
-    /** Still OK to keep doing the current step: OpMode active, and either parking already or before PARK_START_SEC. */
+    /**
+     * Still OK to keep doing the current step. The forced park at PARK_START_SEC is OFF: every step (all the last shots
+     * included) runs to the end, and the robot parks only after them. Put the deadline back with
+     *   return opModeIsActive() && (parking || sinceStart.seconds() < PARK_START_SEC);
+     */
     private boolean running() {
-        return opModeIsActive() && (parking || sinceStart.seconds() < PARK_START_SEC);
+        return opModeIsActive();
     }
 
     private void waitForRedHive() {
@@ -300,7 +341,7 @@ public class AutoV6 extends LinearOpMode {
     }
 
     /** Wait (briefly) until the launcher is at speed and the turret is on target, then feed for SHOOT_SEC. */
-    private void shoot(String status) {
+    protected void shoot(String status) {
         ElapsedTime timer = new ElapsedTime();
         step = status + " (getting ready)";
         while (running() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
@@ -323,7 +364,7 @@ public class AutoV6 extends LinearOpMode {
         return atSpeed && aimed;
     }
 
-    private void runPath(Path path, String status) {
+    protected void runPath(Path path, String status) {
         runPath(path, status, 1.0);
     }
 
@@ -417,6 +458,8 @@ public class AutoV6 extends LinearOpMode {
         turret.updateHeading(pose.heading());
         goal.update(pose.y());
 
+        // The auto ends at 30 s even if the last shots / park are still going: lock the turret to front for TeleOp
+        if (sinceStart.seconds() >= TURRET_FRONT_AT_SEC) turretToFront = true;
         if (!mechanismsOn) {
             if (turretToFront) turret.holdDeg(0); // parked: keep the turret locked at front for TeleOp
             else turret.stop();

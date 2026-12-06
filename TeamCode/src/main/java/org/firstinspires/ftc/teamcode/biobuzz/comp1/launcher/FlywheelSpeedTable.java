@@ -26,7 +26,7 @@ public final class FlywheelSpeedTable {
     public static final double DEFAULT_TPS = 1430;
 
     /** Overall trim on every speed above. 1.0 = table as written (measured speeds); 0.95 = 5% slower. */
-    public static final double SPEED_SCALE = 1.0; // was 1.03 on the old physics table
+    public static final double SPEED_SCALE = 1.025; // +2.5% on every speed, all OpModes (was 1.0)
 
     /** Speed for this distance, with SPEED_SCALE applied. */
     public static double velocityFor(double distanceIn) {

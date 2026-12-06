@@ -56,6 +56,11 @@ public class AutoV5 extends LinearOpMode {
         return false;
     }
 
+    /** The "NO BATT COMP" subclasses return false: the launcher gets no battery-voltage compensation. */
+    protected boolean launcherVoltageCompensation() {
+        return true;
+    }
+
     // ======================= TIMING (tune) =======================
     /** Wait this long for the HIVE to tip, then go anyway. POSITIVE_INFINITY = wait as long as it takes. */
     private static final double TIP_TIMEOUT_SEC = Double.POSITIVE_INFINITY;
@@ -165,6 +170,7 @@ public class AutoV5 extends LinearOpMode {
 
         launcher = new Flywheel();
         launcher.init(hardwareMap);
+        launcher.setVoltageCompensation(launcherVoltageCompensation());
         intake = hardwareMap.dcMotor.get("intakeMotor");
         intake.setDirection(DcMotorSimple.Direction.FORWARD);
         intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);

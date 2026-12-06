@@ -30,7 +30,9 @@ public class PathsV6 {
     private final Pose p2Control4 = P.of(18, 133, 0);
     private final Pose p2Control5 = P.of(65, 109, 0);
 
-    private final Pose p2End = P.of(70, 128, 90); // was (64, 132), (66, 132), (68, 128): moved away from the FLOWER
+    // Shooting spot 2 must be on OUR half (x < 72): facing 90 the robot is 16 in wide (8 each side of center), so
+    // x 63 puts its right side at 71, 1 in short of the line. (x 74 / 70 had it 10 / 6 in into the opponents' half.)
+    private final Pose p2End = P.of(63, 128, 90);
 
     // Path 3: shooting spot 2 -> into the FLOWER (end is ~1 in inside the FLOWER, so it is driven until stalled)
     private final Pose p3Control = P.of(55, 95, 0);
@@ -53,7 +55,9 @@ public class PathsV6 {
     // Park (end from "yeehw.pp (2).json"): a straight line from wherever the robot is. From the last shooting spot
     // (47, 130) it stays well left of / above the red HIVE's frame (x >= 47, y = 52..92) and below the FLOWER.
     private final Pose p7End = P.of(30, 135, 270);
-    private final Pose parkEnd = P.of(6, 115, 125);
+    // Facing 125 deg the robot sits diagonally: its corner reaches 11.3 in from its center (not 8). x 15 leaves ~3.7 in
+    // between that corner and the left wall (x 6 / 8 / 11 all put the corner into the wall).
+    private final Pose parkEnd = P.of(15, 115, 125);
 
     /*start to garden*/
     public Path path1() {
@@ -89,6 +93,23 @@ public class PathsV6 {
         return Paths.curve(p6End, p7BackOut, p5Control, p7End).linear(p6End, p7End);
     }
 
+
+    // ======================= AutoV7 (shoot the GARDEN balls into the BOTTOM cell) =======================
+    /** AutoV7's shooting spot after the GARDEN: AutoV5's tested bottom-half shooting spot (its path 3 end). */
+    public static final Pose BOTTOM_SHOT = P.of(43.55600787593538, 14.755595961245977, 180);
+    // Up the left side of the field, well left of the red HIVE frame (x >= 46, y 50 .. 92), to below the FLOWER
+    private final Pose v7UpControl1 = P.of(20, 30, 0);  // >= 5.5 in from the HIVE frame the whole way
+    private final Pose v7UpControl2 = P.of(18, 125, 0);
+
+    /** AutoV7: GARDEN (corner) -> AutoV5's bottom shooting spot, straight along the audience wall. */
+    public Path gardenToBottomShot() {
+        return Paths.line(p1End, BOTTOM_SHOT).linear(p1End, BOTTOM_SHOT);
+    }
+
+    /** AutoV7: bottom shooting spot -> just below the FLOWER (path 3's approach point), up the left side. */
+    public Path bottomShotToFlower() {
+        return Paths.curve(BOTTOM_SHOT, v7UpControl1, v7UpControl2, p3Approach).linear(BOTTOM_SHOT, p3Approach);
+    }
 
     /** Straight line from the robot's current pose to the park spot, turning to 125 deg on the way. */
     public Path parkFrom(Pose from) {
