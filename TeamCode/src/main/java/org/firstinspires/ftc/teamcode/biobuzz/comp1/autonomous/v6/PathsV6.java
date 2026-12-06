@@ -38,17 +38,17 @@ public class PathsV6 {
     // Path 3 is split: full speed to 10 in below the FLOWER, then a slow straight push into it
     private final Pose p3Approach = P.of(47, 120, 90);
     // Path 7: control point 10 in straight behind the wall FLOWER spot, so it pulls straight back out first
-    private final Pose p7BackOut = P.of(19, 46.5, 0);
+    private final Pose p7BackOut = P.of(19, 47.5, 0);
 
     // Control point shared by path 5 and path 7
     private final Pose p5Control = P.of(26.5, 95, 0);
 
     // Path 5 end: corner, lined up with the wall FLOWER
-    private final Pose p5End = P.of(24, 46.5, 180);
+    private final Pose p5End = P.of(24, 47.5, 180); // was y 46.5: 1 in to the robot's right
 
 
     // Path 6 end: 2 in further from the wall FLOWER than before (was x = 7, which rammed into it)
-    private final Pose p6End = P.of(9, 46.5, 180);
+    private final Pose p6End = P.of(9, 47.5, 180); // was y 46.5: 1 in to the robot's right
 
     // Park: path 7's end (47, 130) -> park (end from "yeehw.pp (2).json"). Two control points keep the robot to the LEFT
     // (x <= ~33) so it clears the red HIVE's metal frame, which starts around x = 47, y = 52..92 (manual 9-8).
