@@ -50,10 +50,8 @@ public class PathsV6 {
     // Path 6 end: 2 in further from the wall FLOWER than before (was x = 7, which rammed into it)
     private final Pose p6End = P.of(9, 47.5, 180); // was y 46.5: 1 in to the robot's right
 
-    // Park: path 7's end (47, 130) -> park (end from "yeehw.pp (2).json"). Two control points keep the robot to the LEFT
-    // (x <= ~33) so it clears the red HIVE's metal frame, which starts around x = 47, y = 52..92 (manual 9-8).
-    private final Pose parkControl1 = P.of(32.0, 30.0, 0);
-    private final Pose parkControl2 = P.of(22.0, 72.0, 0);
+    // Park (end from "yeehw.pp (2).json"): a straight line from wherever the robot is. From the last shooting spot
+    // (47, 130) it stays well left of / above the red HIVE's frame (x >= 47, y = 52..92) and below the FLOWER.
     private final Pose parkEnd = P.of(13.400270105717619, 96.15005452351028, 125);
 
     /*start to garden*/
@@ -91,8 +89,8 @@ public class PathsV6 {
     }
 
 
-    /** (47, 130) -> park, after the last shots. */
-    public Path park() {
-        return Paths.curve(p3End, parkControl1, parkControl2, parkEnd).linear(p3End, parkEnd);
+    /** Straight line from the robot's current pose to the park spot, turning to 125 deg on the way. */
+    public Path parkFrom(Pose from) {
+        return Paths.line(from, parkEnd).linear(from, parkEnd);
     }
 }
