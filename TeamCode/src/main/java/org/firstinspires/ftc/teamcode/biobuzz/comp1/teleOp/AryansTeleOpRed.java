@@ -55,13 +55,15 @@ import java.util.List;
  * turret aims at a virtual goal shifted against the robot's motion (by velocity x time of flight) and the launcher
  * speed comes from the distance to that virtual goal. Standing still it is exactly the normal aim.
  *
- * gamepad1 (DRIVER - just driving, intake, shooting):
- *   left stick      - drive (robot-centric), right stick X - turn
- *   LEFT TRIGGER    - SHOOT (hold): transfer feeds up into the launcher
- *   RIGHT BUMPER    - SLOW LAUNCH mode on / off: the transfer feeds at 0.5 instead of 0.8
- *   RIGHT TRIGGER   - intake on / off (toggle)
- *   Y               - reverse the intake (flip direction)
- *   LEFT BUMPER     - hold: flower ramp DOWN (otherwise UP the whole match)
+ * gamepad1 (DRIVER - REV USB PS4 Compatible Gamepad REV-31-2983 - just driving, intake, shooting):
+ *   left stick         - drive (robot-centric), right stick X - turn
+ *   RIGHT REAR BUTTON  - intake on / off. The rear "M" buttons send no signal of their own: program the right one to
+ *                        copy CROSS (hold the right M button, press the programming button in the center-back, then
+ *                        press CROSS). CROSS on the front does the same.
+ *   R1 (right bumper)  - reverse the intake (flip direction)
+ *   L2 (left trigger)  - SHOOT (hold): transfer feeds up into the launcher
+ *   TRIANGLE           - SLOW LAUNCH mode on / off: the transfer feeds at 0.5 instead of 0.8
+ *   L1 (left bumper)   - hold: flower ramp DOWN (otherwise UP the whole match)
  *
  * gamepad2 (OPERATOR - everything technical):
  *   X               - LIMELIGHT on / off (off = no tag locks, corrections or force updates; odometry only)
@@ -169,7 +171,6 @@ public class AryansTeleOpRed extends LinearOpMode {
     private boolean launcherReady = false;
     private boolean intakeOn = false;
     private double intakeDirection = 1;
-    private boolean rightTriggerWasDown = false;
     /**
      * MANUAL launch speed presets, ticks/s (before LAUNCH_SCALE), cycled with gamepad2 dpad right. Same three speeds that
      * used to be on gamepad1 X / B / A.
@@ -423,16 +424,14 @@ public class AryansTeleOpRed extends LinearOpMode {
         // Flower ramp: hold left bumper = down, otherwise up
         flowerServo.setPosition(gamepad1.left_bumper ? RAMP_DOWN : RAMP_UP);
 
-        // Intake: right trigger toggles on/off, Y flips direction
-        boolean rightDown = gamepad1.right_trigger > TRIGGER_DOWN;
-        if (rightDown && !rightTriggerWasDown) intakeOn = !intakeOn;
-        rightTriggerWasDown = rightDown;
-        if (gamepad1.yWasPressed()) intakeDirection = -intakeDirection; // reverse intake
+        // Intake (REV PS4 gamepad): right rear M button (programmed to copy CROSS) / CROSS = on/off, R1 = reverse
+        if (gamepad1.crossWasPressed()) intakeOn = !intakeOn;
+        if (gamepad1.rightBumperWasPressed()) intakeDirection = -intakeDirection; // reverse intake
         intake.setPower(intakeOn ? intakeDirection * INTAKE_POWER : 0);
 
         // Transfer: up while shooting; otherwise always backward
         boolean shooting = gamepad1.left_trigger > TRIGGER_DOWN;
-        if (gamepad1.rightBumperWasPressed()) fullTransfer = !fullTransfer; // slow launch mode (0.5)
+        if (gamepad1.triangleWasPressed()) fullTransfer = !fullTransfer; // slow launch mode (0.5)
         double feedPower = fullTransfer ? TRANSFER_FEED_FULL : TRANSFER_FEED_SLOW;
         double wheel = launcher.getTicksPerSec();
         if (shooting && !wasShooting) lowestWhileShootingTps = Double.NaN; // new burst
@@ -494,13 +493,13 @@ public class AryansTeleOpRed extends LinearOpMode {
                 Flywheel.ticksPerSecToRpm(launchTargetTps), launcher.lastPower(), launcher.batteryVoltage());
         telemetry.addData("Shot distance", Double.isNaN(shotDistanceIn) ? "not localized - using wall speed"
                 : String.format("%.1f in", shotDistanceIn));
-        telemetry.addData("Flower ramp (LB)", gamepad1.left_bumper ? "DOWN" : "up");
-        telemetry.addData("Intake (RT / Y)", intakeOn ? (intakeDirection > 0 ? "IN" : "OUT") : "off");
+        telemetry.addData("Flower ramp (gp1 L1)", gamepad1.left_bumper ? "DOWN" : "up");
+        telemetry.addData("Intake (gp1 rear / CROSS, R1 reverse)", intakeOn ? (intakeDirection > 0 ? "IN" : "OUT") : "off");
         boolean shootingNow = gamepad1.left_trigger > TRIGGER_DOWN;
-        telemetry.addData("Transfer (LT = shoot)", shootingNow ? "FEEDING UP" : "backward");
+        telemetry.addData("Transfer (gp1 L2 = shoot)", shootingNow ? "FEEDING UP" : "backward");
         telemetry.addData("Shoot on move (gp2 L-stick click)", "%s  speed %.0f in/s  lead %.1f in  flight %.2f s",
                 shootOnMove ? "ON" : "OFF", shot.speedInS(), shot.leadIn(), shot.flightSec());
-        telemetry.addData("Slow launch (gp1 RB)", fullTransfer ? "off (feed 0.8)" : "ON (feed 0.5)");
+        telemetry.addData("Slow launch (gp1 TRIANGLE)", fullTransfer ? "off (feed 0.8)" : "ON (feed 0.5)");
         telemetry.addData("Lowest wheel speed while shooting", Double.isNaN(lowestWhileShootingTps) ? "-"
                 : String.format("%.0f ticks/s (%.0f%% of target)", lowestWhileShootingTps,
                 100 * lowestWhileShootingTps / launchTargetTps));
@@ -808,7 +807,7 @@ public class AryansTeleOpRed extends LinearOpMode {
         telemetry.addData("ODO POSE", "x %.1f  y %.1f  heading %.1f°", pose.x(), pose.y(),
                 Math.toDegrees(pose.heading()));
         telemetry.addData("Odometry corner reset (gp2 Y)", odoResetStatus);
-        telemetry.addLine("gp1: sticks drive | LT shoot | RB slow launch | RT intake | Y reverse intake | LB ramp down");
+        telemetry.addLine("gp1 (REV): sticks drive | L2 shoot | right rear / CROSS intake | R1 reverse intake | TRIANGLE slow launch | L1 ramp");
         telemetry.addLine("gp2: X limelight | dpad L force LL | B re-localize | Y odo corner | BACK auto/manual speed | "
                 + "dpad R preset | dpad U/D speed | L-click shoot on move");
         if (launcherReady && opModeIsActive()) addMechanismTelemetry();
