@@ -23,8 +23,13 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagObservation;
 
 
-@Autonomous(name = "BioBuzz Auto V6", group = "BioBuzz")
+@Autonomous(name = "!!! DCI2 AUTO CLOSE RED", group = "BioBuzz")
 public class AutoV6 extends LinearOpMode {
+
+    /** BLUE subclasses return true: every AprilTag is read as its 180 deg rotated twin (HiveTagGeometry.rotatedTagId). */
+    protected boolean blueAlliance() {
+        return false;
+    }
 
     // ======================= TIMING (tune) =======================
     /** Wait this long for the HIVE to tip, then go anyway. POSITIVE_INFINITY = wait as long as it takes. */
@@ -288,7 +293,7 @@ public class AutoV6 extends LinearOpMode {
     }
 
     private boolean seesRedTag() {
-        for (TagObservation tag : HiveTagGeometry.readTags(limelight.getLatestResult())) {
+        for (TagObservation tag : HiveTagGeometry.readTags(limelight.getLatestResult(), blueAlliance())) {
             if (tag.info.hive == Hive.RED) return true;
         }
         return false;

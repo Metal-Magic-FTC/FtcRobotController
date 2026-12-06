@@ -48,8 +48,13 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  *      Red) takes "front" at INIT once the Axon is awake - wait for "TURRET ZERO: zeroed" on telemetry.
  *   3. 4 preloads loaded. Nothing moves until START.
  */
-@Autonomous(name = "BioBuzz Auto V5 (full)", group = "BioBuzz")
+@Autonomous(name = "!!! DCI2 AUTO FAR RED", group = "BioBuzz")
 public class AutoV5 extends LinearOpMode {
+
+    /** BLUE subclasses return true: every AprilTag is read as its 180 deg rotated twin (HiveTagGeometry.rotatedTagId). */
+    protected boolean blueAlliance() {
+        return false;
+    }
 
     // ======================= TIMING (tune) =======================
     /** Wait this long for the HIVE to tip, then go anyway. POSITIVE_INFINITY = wait as long as it takes. */
@@ -277,7 +282,7 @@ public class AutoV5 extends LinearOpMode {
     }
 
     private boolean seesRedTag() {
-        for (TagObservation tag : HiveTagGeometry.readTags(limelight.getLatestResult())) {
+        for (TagObservation tag : HiveTagGeometry.readTags(limelight.getLatestResult(), blueAlliance())) {
             if (tag.info.hive == Hive.RED) return true;
         }
         return false;

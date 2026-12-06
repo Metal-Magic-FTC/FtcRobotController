@@ -6,6 +6,7 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -57,6 +58,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagOb
  *      once the Axon is awake - wait for "TURRET ZERO: zeroed" on telemetry.
  *   3. 4 preloads loaded. Nothing moves until START.
  */
+// Replaced by DCI2AutoFarBlue (the field is rotated 180 deg for blue, not mirrored). Kept for reference.
+@Disabled
 @Autonomous(name = "BioBuzz Auto V5 BLUE (full)", group = "BioBuzz")
 public class AutoV5Blue extends LinearOpMode {
 
