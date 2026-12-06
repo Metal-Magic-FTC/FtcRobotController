@@ -46,14 +46,12 @@ public class AutoV6 extends LinearOpMode {
     private static final double STALL_MIN_SEC = 0.5;
     /** Speed for path 3 into the FLOWER, fraction of top speed (1.0 = full). */
     private static final double INTO_FLOWER_SPEED = 0.6; // was 0.4
-    /** Last shots (after path 7) only: shorter ready wait and feed than READY_TIMEOUT_SEC / SHOOT_SEC, to shoot fast. */
-    private static final double LAST_READY_TIMEOUT_SEC = 0.3;
-    private static final double LAST_SHOOT_SEC = 1.2;
-    /**
-     * Path 2 only: Pedro's max forward / strafe speed x this, on top of DRIVE_MAX_SPEED_SCALE (1.10 = 10% higher).
-     * Brakes later on the long path 2 so it gets there faster; watch for overshoot at spot 2.
-     */
-    private static final double PATH2_MAX_SPEED_SCALE = 1.10;
+    /** Be parked by this many seconds after START, no matter what (the auto is 30 s). */
+    private static final double PARK_BY_SEC = 29.0;
+    /** Time budget for the straight-line park drive (~48 in from the last shooting spot). */
+    private static final double PARK_DRIVE_SEC = 2.0;
+    /** At this time every step is cut short and the robot drives to park. */
+    private static final double PARK_START_SEC = PARK_BY_SEC - PARK_DRIVE_SEC;
     /**
      * Auto V6 only: Pedro's max forward / strafe speed x this while the auto runs (1.05 = 5% higher), put back in
      * stopAll() because Constants is shared with the TeleOp and every other auto. The motors are already at full power,
@@ -115,8 +113,10 @@ public class AutoV6 extends LinearOpMode {
     private double shotLaunchScale = 1.0;
     /** While set: put the ramp UP once the robot's x reaches this (pulled out of the wall FLOWER). NaN = off. */
     private double rampUpAtX = Double.NaN;
-    /** Time since START (reset at START). */
+    /** Time since START (reset at START), for the park deadline. */
     private final ElapsedTime sinceStart = new ElapsedTime();
+    /** True once the park drive has begun (the park deadline no longer cuts anything). */
+    private boolean parking = false;
     private double launchTps = LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
     /**
      * LONG RANGE (same as V5 / Aryan's TeleOp): past LONG_RANGE_IN the wheel dips more per ball, so there the launcher uses
@@ -133,6 +133,8 @@ public class AutoV6 extends LinearOpMode {
     private double normalKp;
     /** If set, the launcher holds this speed instead of following distance. Never set in V6 (NaN = follow distance). */
     private double lockedTps = Double.NaN;
+    /** Pause before the last shots so the robot and launcher settle. */
+    private static final double LAST_SHOT_PAUSE_SEC = 0.25;
     private double turretTarget = Double.NaN;
     private String step = "init";
 
@@ -184,7 +186,8 @@ public class AutoV6 extends LinearOpMode {
         // START: everything on
         savedMaxForward = Constants.foresightConfig.maxAchievableForwardVelocity.get();
         savedMaxStrafe = Constants.foresightConfig.maxAchievableStrafeVelocity.get();
-        setDriveMaxSpeedScale(DRIVE_MAX_SPEED_SCALE);
+        Constants.foresightConfig.maxAchievableForwardVelocity.set(savedMaxForward * DRIVE_MAX_SPEED_SCALE);
+        Constants.foresightConfig.maxAchievableStrafeVelocity.set(savedMaxStrafe * DRIVE_MAX_SPEED_SCALE);
         mechanismsOn = true;
         flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from the GARDEN / a FLOWER (same as the TeleOp)
         intakeOn = true;
@@ -208,9 +211,7 @@ public class AutoV6 extends LinearOpMode {
         flowerServo.setPosition(RAMP_UP);
 
         // 3. Path 2 -> shooting spot 2 (70, 128) through the gap between the HIVE and the FLOWER, shoot
-        setDriveMaxSpeedScale(DRIVE_MAX_SPEED_SCALE * PATH2_MAX_SPEED_SCALE);
         runPath(path2, "3. Path 2 -> shooting spot 2");
-        setDriveMaxSpeedScale(DRIVE_MAX_SPEED_SCALE);
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         shoot("3. Shooting at spot 2");
         aimOffsetDeg = 0;
@@ -234,17 +235,19 @@ public class AutoV6 extends LinearOpMode {
         holdFor(FLOWER_INTAKE_SEC, "5. Intaking from wall FLOWER");
 
         // 6. Path 7 -> back to (47, 130), shoot the last balls. Ramp stays DOWN while pulling straight back out of the
-        //    wall FLOWER and goes UP once the robot is 10 in out (x = 20, path 7's back-out point)
-        rampUpAtX = 20.0;
+        //    wall FLOWER and goes UP once the robot is 10 in out (x = 19, path 7's back-out point)
+        rampUpAtX = 19.0;
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
         runPath(path7, "6. Path 7 -> last shooting spot");
         rampUpAtX = Double.NaN;
         flowerServo.setPosition(RAMP_UP);                                // make sure it is up
-        shoot("6. Last shots", LAST_READY_TIMEOUT_SEC, LAST_SHOOT_SEC); // fast: no settle pause, short waits
+        holdFor(LAST_SHOT_PAUSE_SEC, "6. Settling before the last shots");
+        shoot("6. Last shots");
         aimOffsetDeg = 0;
 
         // 7. Park: intake off, turret to 0 (front) for TeleOp. Straight line from wherever the robot is: normally right
-        //    after the last shots. No park deadline: every step runs in full.
+        //    after the last shots, or at PARK_START_SEC if it's running late (every step above is cut short then).
+        parking = true;
         feeding = false;
         intakeOn = false;
         turretToFront = true;
@@ -267,15 +270,9 @@ public class AutoV6 extends LinearOpMode {
      * Waits until the Limelight sees a red tag RED_TAG_CONFIRM_FRAMES loops in a row. Written for V5's far-wall start,
      * where the red tags face away until the HIVE tips; from V6's audience-side start they may be visible before it.
      */
-    /** Still OK to keep doing the current step (no park deadline: just the OpMode being active). */
+    /** Still OK to keep doing the current step: OpMode active, and either parking already or before PARK_START_SEC. */
     private boolean running() {
-        return opModeIsActive();
-    }
-
-    /** Pedro's max forward / strafe speed = the saved (Constants) values x scale. */
-    private void setDriveMaxSpeedScale(double scale) {
-        Constants.foresightConfig.maxAchievableForwardVelocity.set(savedMaxForward * scale);
-        Constants.foresightConfig.maxAchievableStrafeVelocity.set(savedMaxStrafe * scale);
+        return opModeIsActive() && (parking || sinceStart.seconds() < PARK_START_SEC);
     }
 
     private void waitForRedHive() {
@@ -299,20 +296,16 @@ public class AutoV6 extends LinearOpMode {
 
     /** Wait (briefly) until the launcher is at speed and the turret is on target, then feed for SHOOT_SEC. */
     private void shoot(String status) {
-        shoot(status, READY_TIMEOUT_SEC, SHOOT_SEC);
-    }
-
-    private void shoot(String status, double readyTimeoutSec, double shootSec) {
         ElapsedTime timer = new ElapsedTime();
         step = status + " (getting ready)";
-        while (running() && timer.seconds() < readyTimeoutSec && !readyToShoot()) {
+        while (running() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
             updateRobot();
             telemetry.update();
         }
         feeding = true;
         step = status;
         timer.reset();
-        while (running() && timer.seconds() < shootSec) {
+        while (running() && timer.seconds() < SHOOT_SEC) {
             updateRobot();
             telemetry.update();
         }
