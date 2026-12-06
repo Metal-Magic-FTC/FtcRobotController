@@ -23,16 +23,16 @@ public class PathsV5 {
 
     // Into FLOWER: straight line from path 1's end into the far wall FLOWER, heading 90 the whole way
     private final Pose flowerStart = P.of(46.28117732777482, 118.34665532118966, 90);
-    // 1 in LESS into the FLOWER than the visualizer file (was y 132.02)
-    private final Pose flowerEnd = P.of(46.25694878055792, 131.02465628887364, 90);
+    // 2.5 in LESS into the FLOWER than the visualizer file (was y 132.02; then 131.02)
+    private final Pose flowerEnd = P.of(46.25694878055792, 129.52465628887364, 90);
 
     // Path 2: far wall FLOWER -> red wall FLOWER
-    private final Pose p2Start = P.of(46.25694878055792, 131.02465628887364, 90); // = flowerEnd
+    private final Pose p2Start = P.of(46.25694878055792, 129.52465628887364, 90); // = flowerEnd
     private final Pose p2Control1 = P.of(21.792584664260925, 104.98035748057424, 0);
     private final Pose p2Control2 = P.of(30.42738765590081, 43.80518360705265, 0);
-    // 1 in FURTHER into the red wall FLOWER than the visualizer file (was x 15.41; the robot faces -x / 180 there),
-    // and 2 in toward the TOP of the field (+y; was y 46.65)
-    private final Pose p2End = P.of(14.41323181299063, 48.64537359200992, 180);
+    // 0.5 in LESS into the red wall FLOWER than the visualizer file (was x 15.41, then 14.41; the robot faces -x / 180
+    // there), and 2 in toward the TOP of the field (+y; was y 46.65)
+    private final Pose p2End = P.of(15.91323181299063, 48.64537359200992, 180);
 
     // Path 3: red wall FLOWER -> shooting spot
     private final Pose p3Control = P.of(31.753651193615646, 49.04438180394235, 0);
