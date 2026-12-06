@@ -70,7 +70,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double DRIVE_MAX_SPEED_SCALE = 1.05;
     private double savedMaxForward = Double.NaN, savedMaxStrafe = Double.NaN;
     /** After START, the launcher spins at least this long before the first shot (and before the robot moves). */
-    private static final double SPINUP_SEC = 2.0;
+    private static final double SPINUP_SEC = 2.5; // was 2.0
     /** Give up on a path after this long so a stuck robot still runs the rest of the auto. */
     private static final double PATH_TIMEOUT_SEC = 6.0;
 
@@ -91,7 +91,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for the shot at spot 2
     private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
     // Last shots, at path 7's end (30, 135): with +10 they still went too far RIGHT (robot's view), so 5 more left
-    private static final double LAST_AIM_OFFSET_DEG = 20.0; // +15 was still a bit too far right
+    private static final double LAST_AIM_OFFSET_DEG = 23.0; // +20 was still ~3 deg too far right
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     protected static final double RAMP_DOWN = 0.380;
     private static final double RAMP_UP = 1.0;   // same as the TeleOp
@@ -119,14 +119,16 @@ public class AutoV6 extends LinearOpMode {
     /** Extra launcher speed on top of LAUNCH_SCALE, for EVERY shot (1.02 = 2% faster). */
     private static final double LAUNCH_EXTRA_SCALE = 1.02;
     /** Extra launcher speed for the FIRST shot (preloads) only, on top of the two above (1.01 = 1% faster). */
-    private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.04; // preloads: +4% on top of LAUNCH_EXTRA_SCALE (was +1%)
+    private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.03; // preloads: the old +1% (1.01) then +2% more = ~1.03 (was 1.04 for a bit)
     /** Launcher scale for the current shot only (PRELOAD_LAUNCH_EXTRA_SCALE until the preloads are shot, then 1). */
-    private double shotLaunchScale = 1.0;
+    protected double shotLaunchScale = 1.0;
+    /** Second shot (after the GARDEN; AutoV7's bottom-cell shot too): was ~3% too fast. */
+    protected static final double SECOND_LAUNCH_SCALE = 0.97;
     /**
      * Extra launcher speed for the LAST shots only (on top of LAUNCH_EXTRA_SCALE). With the +2.5% now on every speed
      * (FlywheelSpeedTable.SPEED_SCALE 1.025), 1.025 here makes the last shots +5% vs before that change.
      */
-    private static final double LAST_LAUNCH_EXTRA_SCALE = 1.025;
+    private static final double LAST_LAUNCH_EXTRA_SCALE = 0.995; // was 1.025, ~3% too fast (1.025 x 0.97)
     /** While set: put the ramp UP once the robot's x reaches this (pulled out of the wall FLOWER). NaN = off. */
     private double rampUpAtX = Double.NaN;
     /** Time since START (reset at START), for the park deadline. */
@@ -214,7 +216,7 @@ public class AutoV6 extends LinearOpMode {
         mechanismsOn = true;
         flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from the GARDEN / a FLOWER (same as the TeleOp)
         intakeOn = true;
-        shotLaunchScale = PRELOAD_LAUNCH_EXTRA_SCALE; // first shot only: launcher 1% faster (spins up to it from START)
+        shotLaunchScale = PRELOAD_LAUNCH_EXTRA_SCALE; // first shot only: launcher 3% faster (spins up to it from START)
         sinceStart.reset();
 
         // 1. Wait for the red HIVE to tip, then shoot the preloads from the start
@@ -298,10 +300,12 @@ public class AutoV6 extends LinearOpMode {
      * cell), then path 3's fast part to just below the FLOWER with the ramp DOWN.
      */
     protected void shootGardenBallsThenGoToFlower() {
+        shotLaunchScale = SECOND_LAUNCH_SCALE;                           // 3% slower (spins down to it on the way)
         runPath(step3ToShot, "3. Path 2 -> shooting spot 2");
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         shoot("3. Shooting at spot 2");
         aimOffsetDeg = 0;
+        shotLaunchScale = 1.0;
         flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
         runPath(step3ToFlower, "4. Path 3 -> below the FLOWER (full speed)");
     }
