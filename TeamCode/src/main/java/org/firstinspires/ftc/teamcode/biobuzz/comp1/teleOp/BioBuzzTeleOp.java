@@ -56,7 +56,7 @@ import java.util.List;
  *   Y               - flip intake direction
  *   LEFT BUMPER     - hold: flower ramp DOWN (otherwise UP the whole match)
  *   DPAD UP         - transfer feed speed: slow (default) <-> full
- *   DPAD DOWN       - launcher kP: 0.00122 (start, tuned) -> 0.0015 -> 0.00162 -> 0.0018 -> 0.001 -> back
+ *   DPAD DOWN       - launcher kP: 0.00082 (start, tuned) -> 0.0015 -> 0.00162 -> 0.0018 -> 0.001 -> back
  *   B / A / X       - launcher FIXED speed 1555 / 1605 / 1505 (press the same one again = back to auto distance)
  *   dpad left/right - manual turret while auto aim is off (left = counter-clockwise)
  *
@@ -143,8 +143,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
 
     private DcMotor intake, transfer;
     /** Flower ramp servo ("flowerServo"): UP all match, DOWN only while LEFT BUMPER is held. Measured positions. */
-    private static final double RAMP_UP = 1.0;
-    private static final double RAMP_DOWN = 0.380;
+    private static final double RAMP_UP = 0.935;
+    private static final double RAMP_DOWN = 0.330;
     private Servo flowerServo;
     private final Flywheel launcher = new Flywheel();
     private boolean launcherReady = false;
@@ -159,8 +159,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
     private double speedTrim = 1.0; // table is calibrated on the 1520 wall shot now (was 1.03)
     private double fixedTps = Double.NaN;
     /** Launcher kP options, cycled with gamepad1 dpad down (starts at the first). */
-    private static final double[] KP_OPTIONS = {0.001, 0.00122, 0.0015, 0.00162, 0.0018};
-    private int kpIndex = 1; // starts at 0.00122 (tuned)
+    private static final double[] KP_OPTIONS = {0.001, 0.00082, 0.0015, 0.00162, 0.0018};
+    private int kpIndex = 1; // starts at 0.00082 (tuned)
 
     private Follower follower;
     private Limelight3A limelight;

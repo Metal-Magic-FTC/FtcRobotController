@@ -19,8 +19,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 @TeleOp(name = "Flywheel kV Tuner (2 of 3)", group = "BioBuzz Flywheel")
 public class FlywheelKvTuner extends OpMode {
 
-    /** HIGH = the old wall shot (1650 ticks/s); LOW = a slower target to check kV scales. Flywheel RPM. */
-    public static final double HIGH_RPM = Flywheel.ticksPerSecToRpm(1650);
+    /** HIGH = our shooting speed (1440 ticks/s, was 1650); LOW = a slower target to check kV scales. Flywheel RPM. */
+    public static final double HIGH_RPM = Flywheel.ticksPerSecToRpm(1440);
     public static final double LOW_RPM = Flywheel.ticksPerSecToRpm(1000);
 
     private final Flywheel flywheel = new Flywheel();
@@ -56,12 +56,13 @@ public class FlywheelKvTuner extends OpMode {
         telemetry.addData("Step (dpad L/R)", "%.6f", step);
         telemetry.addData("kV (dpad U/D)", "%.7f", kV);
         telemetry.addData("kS (from Flywheel.KS)", "%.4f", Flywheel.KS);
-        telemetry.addData("Goal (A high / B low)", "%.0f RPM", goalRpm);
+        telemetry.addData("Goal (A high / B low)", "%.0f ticks/s  (%.0f RPM)", Flywheel.rpmToTicksPerSec(goalRpm), goalRpm);
+        telemetry.addData("Ticks per sec", "%.0f   (error %+.0f)", flywheel.getTicksPerSec(),
+                Flywheel.rpmToTicksPerSec(goalRpm) - flywheel.getTicksPerSec());
         telemetry.addData("RPM", "%.0f   (error %+.0f)", rpm, goalRpm - rpm);
-        telemetry.addData("Ticks per sec", "%.0f", flywheel.getTicksPerSec());
         telemetry.addData("Power (12 V)", "%.3f   battery %.2f V", power, flywheel.batteryVoltage());
         telemetry.addData("Flywheel (X)", on ? "ON" : "OFF");
-        telemetry.addLine("Get RPM to sit at / just under the HIGH goal, then put kV in Flywheel.KV");
+        telemetry.addLine("Get ticks/s to sit at / just under the HIGH goal (1440), then put kV in Flywheel.KV");
     }
 
     @Override

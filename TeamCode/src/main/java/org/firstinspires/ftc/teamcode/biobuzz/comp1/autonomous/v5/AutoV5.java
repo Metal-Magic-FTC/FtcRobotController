@@ -100,8 +100,8 @@ public class AutoV5 extends LinearOpMode {
     private static final double FLOWER1_AIM_OFFSET_DEG = -10.0; // shooting while intaking at FLOWER 1: ~10 deg too far left
     private static final double LAST_AIM_OFFSET_DEG = 0.0;      // last 4 shots: +5 was ~5 deg too far left (+ = left)
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
-    private static final double RAMP_DOWN = 0.380;
-    private static final double RAMP_UP = 1.0;   // same as the TeleOp
+    private static final double RAMP_DOWN = 0.330;
+    private static final double RAMP_UP = 0.935;   // same as the TeleOp
     /**
      * The ramp stays UP from START (so it can't hit the alliance partner) and drops when the robot gets within
      * RAMP_DROP_RADIUS_IN of this point on path 1, on the way to the first FLOWER (path 1 passes 2 in from it).
@@ -169,7 +169,7 @@ public class AutoV5 extends LinearOpMode {
     @Override
     public void runOpMode() {
         teleOpKp = Flywheel.KP;
-        normalKp = Flywheel.KP; // same as AutoV6: the shared launcher kP (0.00122)
+        normalKp = Flywheel.KP; // same as AutoV6: the shared launcher kP (Flywheel.KP, 0.00082)
         turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV5.start);
