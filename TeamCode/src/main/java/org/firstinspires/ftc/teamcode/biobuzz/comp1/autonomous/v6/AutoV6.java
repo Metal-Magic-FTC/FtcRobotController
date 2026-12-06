@@ -92,6 +92,12 @@ public class AutoV6 extends LinearOpMode {
     private static final double LAUNCH_SCALE = 1.0; // same as V5: 100% of FlywheelSpeedTable
     /** Extra launcher speed on top of LAUNCH_SCALE, for EVERY shot (1.02 = 2% faster). */
     private static final double LAUNCH_EXTRA_SCALE = 1.02;
+    /** Extra launcher speed for the FIRST shot (preloads) only, on top of the two above (1.01 = 1% faster). */
+    private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.01;
+    /** Launcher scale for the current shot only (PRELOAD_LAUNCH_EXTRA_SCALE until the preloads are shot, then 1). */
+    private double shotLaunchScale = 1.0;
+    /** While set: put the ramp UP once the robot's x reaches this (pulled out of the wall FLOWER). NaN = off. */
+    private double rampUpAtX = Double.NaN;
     private double launchTps = LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * FlywheelSpeedTable.DEFAULT_TPS;
     /**
      * LONG RANGE (same as V5 / Aryan's TeleOp): past LONG_RANGE_IN the wheel dips more per ball, so there the launcher uses
@@ -162,6 +168,7 @@ public class AutoV6 extends LinearOpMode {
         mechanismsOn = true;
         flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from the GARDEN / a FLOWER (same as the TeleOp)
         intakeOn = true;
+        shotLaunchScale = PRELOAD_LAUNCH_EXTRA_SCALE; // first shot only: launcher 1% faster (spins up to it from START)
         ElapsedTime sinceStart = new ElapsedTime();
 
         // 1. Wait for the red HIVE to tip, then shoot the preloads from the start
@@ -172,6 +179,7 @@ public class AutoV6 extends LinearOpMode {
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         shoot("1. Shooting preloads");
         aimOffsetDeg = 0;
+        shotLaunchScale = 1.0;
 
         // 2. Path 1 -> GARDEN (ends against the wall: stop pushing once stalled), intake there
         flowerServo.setPosition(RAMP_UP);                              // ramp stays UP for the GARDEN
@@ -202,11 +210,14 @@ public class AutoV6 extends LinearOpMode {
         // Path 6 ends 2 in short of the old spot so it stops pushing into the wall FLOWER (stall check kept as a backup)
         runPathUntilStalled(path6, "5. Path 6 -> into the wall FLOWER");
         holdFor(FLOWER_INTAKE_SEC, "5. Intaking from wall FLOWER");
-        flowerServo.setPosition(RAMP_UP);
 
-        // 6. Path 7 -> back to (47, 130), shoot the last balls
+        // 6. Path 7 -> back to (47, 130), shoot the last balls. Ramp stays DOWN while pulling straight back out of the
+        //    wall FLOWER and goes UP once the robot is 10 in out (x = 19, path 7's back-out point)
+        rampUpAtX = 19.0;
         aimOffsetDeg = LAST_AIM_OFFSET_DEG;                              // already aimed by the time it arrives
         runPath(path7, "6. Path 7 -> last shooting spot");
+        rampUpAtX = Double.NaN;
+        flowerServo.setPosition(RAMP_UP);                                // make sure it is up
         holdFor(LAST_SHOT_PAUSE_SEC, "6. Settling before the last shots");
         shoot("6. Last shots");
         aimOffsetDeg = 0;
@@ -393,8 +404,13 @@ public class AutoV6 extends LinearOpMode {
         Flywheel.BOOST_BELOW_FRACTION = longRange ? LONG_RANGE_BOOST_BELOW : NORMAL_BOOST_BELOW;
         Flywheel.BOOST_EXIT_FRACTION = longRange ? LONG_RANGE_BOOST_EXIT : NORMAL_BOOST_EXIT;
         launchTps = !Double.isNaN(lockedTps) ? lockedTps
-                : LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
+                : LAUNCH_SCALE * LAUNCH_EXTRA_SCALE * shotLaunchScale * (longRange ? LONG_RANGE_SPEED_SCALE : 1.0) * FlywheelSpeedTable.velocityFor(distance);
         launcher.setMotorRPM(Flywheel.ticksPerSecToRpm(launchTps)); // must run every loop
+
+        if (!Double.isNaN(rampUpAtX) && pose.x() >= rampUpAtX) {
+            flowerServo.setPosition(RAMP_UP); // pulled out of the wall FLOWER
+            rampUpAtX = Double.NaN;
+        }
 
         intake.setPower(intakeOn ? INTAKE_POWER : 0);
         transfer.setPower(feeding ? TRANSFER_FEED_POWER : TRANSFER_DOWN_POWER);
