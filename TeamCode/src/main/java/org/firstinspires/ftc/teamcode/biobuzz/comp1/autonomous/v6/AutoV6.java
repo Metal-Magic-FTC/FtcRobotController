@@ -45,7 +45,14 @@ public class AutoV6 extends LinearOpMode {
     private static final double STALL_SEC = 0.15; // was 0.25
     private static final double STALL_MIN_SEC = 0.5;
     /** Speed for path 3 into the FLOWER, fraction of top speed (1.0 = full). */
-    private static final double INTO_FLOWER_SPEED = 0.4;
+    private static final double INTO_FLOWER_SPEED = 0.6; // was 0.4
+    /**
+     * Auto V6 only: Pedro's max forward / strafe speed x this while the auto runs (1.05 = 5% higher), put back in
+     * stopAll() because Constants is shared with the TeleOp and every other auto. The motors are already at full power,
+     * so this mostly makes Pedro brake later: watch for overshoot at the FLOWERs and spot 2.
+     */
+    private static final double DRIVE_MAX_SPEED_SCALE = 1.05;
+    private double savedMaxForward = Double.NaN, savedMaxStrafe = Double.NaN;
     /** After START, the launcher spins at least this long before the first shot (and before the robot moves). */
     private static final double SPINUP_SEC = 2.0;
     /** Give up on a path after this long so a stuck robot still runs the rest of the auto. */
@@ -167,6 +174,10 @@ public class AutoV6 extends LinearOpMode {
         }
 
         // START: everything on
+        savedMaxForward = Constants.foresightConfig.maxAchievableForwardVelocity.get();
+        savedMaxStrafe = Constants.foresightConfig.maxAchievableStrafeVelocity.get();
+        Constants.foresightConfig.maxAchievableForwardVelocity.set(savedMaxForward * DRIVE_MAX_SPEED_SCALE);
+        Constants.foresightConfig.maxAchievableStrafeVelocity.set(savedMaxStrafe * DRIVE_MAX_SPEED_SCALE);
         mechanismsOn = true;
         flowerServo.setPosition(RAMP_UP);   // ramp UP except while intaking from the GARDEN / a FLOWER (same as the TeleOp)
         intakeOn = true;
@@ -420,6 +431,9 @@ public class AutoV6 extends LinearOpMode {
     }
 
     private void stopAll() {
+        // Put Pedro's max speeds back (shared with the TeleOp and the other autos)
+        if (!Double.isNaN(savedMaxForward)) Constants.foresightConfig.maxAchievableForwardVelocity.set(savedMaxForward);
+        if (!Double.isNaN(savedMaxStrafe)) Constants.foresightConfig.maxAchievableStrafeVelocity.set(savedMaxStrafe);
         turret.stop();
         launcher.stopMotors();
         // Flywheel's settings are static: put them back so TeleOp doesn't start with the long-range ones
