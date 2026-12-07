@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.comp1.autonomous.v5;
 
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -18,6 +19,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AryanAxonTurret;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretDrive;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.FixedTurret;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagObservation;
@@ -114,7 +117,7 @@ public class AutoV5 extends LinearOpMode {
     private static final double TURRET_READY_DEG = 1.0; // was 3 - wait for a tight aim before feeding
 
     private Follower follower;
-    private AryanAxonTurret turret;
+    private TurretDrive turret;
     private Flywheel launcher;
     private DcMotor intake, transfer;
     private Servo flowerServo;
@@ -166,11 +169,16 @@ public class AutoV5 extends LinearOpMode {
     private double turretTarget = Double.NaN;
     private String step = "init";
 
+    /** The turret this auto drives. Axon servo here; the MOTOR TURRET autos return a MotorTurret. */
+    protected TurretDrive createTurret() {
+        return new AryanAxonTurret(hardwareMap);
+    }
+
     @Override
     public void runOpMode() {
         teleOpKp = Flywheel.KP;
         normalKp = Flywheel.KP; // same as AutoV6: the shared launcher kP (Flywheel.KP, 0.00082)
-        turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
+        turret = createTurret(); // zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV5.start);
         goal = new RedHiveGoal(PathsV5.start.y());
@@ -203,7 +211,7 @@ public class AutoV5 extends LinearOpMode {
             Pose p = follower.pose();
             telemetry.addLine("Auto V5 ready. Turret facing robot FRONT? 4 preloads in?");
             telemetry.addData("TURRET ZERO", turret.zeroStatus());
-            telemetry.addData("Turret", "%+.1f°  (%.3f V)", turret.angleDeg(), turret.volts());
+            telemetry.addData("Turret", "%+.1f°  (%s)", turret.angleDeg(), turret.encoderText());
             telemetry.addData("Pose", "(%.1f, %.1f) %.1f°  (should be 29.0, 133.7, 270)",
                     p.x(), p.y(), Math.toDegrees(p.heading()));
             telemetry.update();
@@ -308,6 +316,7 @@ public class AutoV5 extends LinearOpMode {
 
     /** Wait (briefly) until the launcher is at speed and the turret is on target, then feed for SHOOT_SEC. */
     private void shoot(String status) {
+        aimRobot(status);
         ElapsedTime timer = new ElapsedTime();
         step = status + " (getting ready)";
         while (opModeIsActive() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
@@ -384,6 +393,7 @@ public class AutoV5 extends LinearOpMode {
      * for `seconds` while the intake keeps pulling balls in - balls go straight through, no waiting for all 4.
      */
     private void intakeWhileShooting(double seconds, String status) {
+        aimRobot(status);
         ElapsedTime timer = new ElapsedTime();
         step = status + " (getting ready)";
         while (opModeIsActive() && timer.seconds() < READY_TIMEOUT_SEC && !readyToShoot()) {
@@ -408,6 +418,43 @@ public class AutoV5 extends LinearOpMode {
             updateRobot();
             telemetry.update();
         }
+    }
+
+
+    // ======================= NO TURRET: the ROBOT turns to aim (FixedTurret) =======================
+    /** NO TURRET autos: the robot turns until the launcher is within this of the goal, deg. */
+    private static final double ROBOT_AIM_TOLERANCE_DEG = 1.5;
+    /** NO TURRET autos: give up turning after this long and shoot anyway, s. */
+    private static final double ROBOT_AIM_TIMEOUT_SEC = 1.5;
+
+    /** True for the NO TURRET autos (fixed launcher): the robot turns to aim instead of a turret. */
+    protected boolean robotAims() {
+        return turret instanceof FixedTurret;
+    }
+
+    /** NO TURRET: turn the robot in place (holding its x / y) until the launcher points at the goal. */
+    private void aimRobot(String status) {
+        if (!robotAims()) return;
+        step = status + " (turning the robot to aim)";
+        ElapsedTime timer = new ElapsedTime();
+        double heldHeading = Double.NaN;
+        updateRobot();
+        while (opModeIsActive() && timer.seconds() < ROBOT_AIM_TIMEOUT_SEC) {
+            Pose pose = follower.pose();
+            if (Double.isNaN(turretTarget)) break;
+            double wanted = pose.heading() + Math.toRadians(turretTarget); // FixedTurret: target = turn still needed
+            if (Double.isNaN(heldHeading) || Math.abs(Math.toDegrees(wrapRad(wanted - heldHeading))) > 1.0) {
+                heldHeading = wanted;
+                follower.hold(PoseFactory.radians().of(pose.x(), pose.y(), heldHeading));
+            }
+            if (Math.abs(turretTarget) <= ROBOT_AIM_TOLERANCE_DEG) break;
+            updateRobot();
+            telemetry.update();
+        }
+    }
+
+    private static double wrapRad(double a) {
+        return Math.atan2(Math.sin(a), Math.cos(a));
     }
 
     // ======================= EVERY LOOP =======================

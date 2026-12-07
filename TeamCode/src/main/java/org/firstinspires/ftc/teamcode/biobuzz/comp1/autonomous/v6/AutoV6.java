@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.comp1.autonomous.v6;
 
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -16,6 +17,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.FlywheelSpeedTable;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.launcher.advanced.Flywheel;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AryanAxonTurret;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretDrive;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.FixedTurret;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
@@ -56,6 +59,8 @@ public class AutoV6 extends LinearOpMode {
     private static final double STALL_MIN_SEC = 0.5;
     /** Speed for path 3 into the FLOWER, fraction of top speed (1.0 = full). */
     private static final double INTO_FLOWER_SPEED = 0.6; // was 0.4
+    /** Path 6 into the wall FLOWER (second FLOWER) at this fraction of top speed, so it hits it less hard (was full speed). */
+    private static final double WALL_FLOWER_SPEED = 0.6;
     /** Be parked by this many seconds after START, no matter what (the auto is 30 s). */
     private static final double PARK_BY_SEC = 29.0;
     /** Time budget for the straight-line park drive (~48 in from the last shooting spot). */
@@ -91,7 +96,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double PRELOAD_AIM_OFFSET_DEG = 0;  // preloads (20 was ~7 deg too far left); also used for the shot at spot 2
     private static final double FLOWER1_AIM_OFFSET_DEG = 0; // shooting while intaking at the path 3 FLOWER (V5 used -10 at this spot)
     // Last shots, at path 7's end (30, 135): with +10 they still went too far RIGHT (robot's view), so 5 more left
-    private static final double LAST_AIM_OFFSET_DEG = 23.0; // +20 was still ~3 deg too far right
+    private static final double LAST_AIM_OFFSET_DEG = 38.0; // + = left. 33 was ~4 deg too far right, 23 ~10 deg before that
     private static final double TRANSFER_DOWN_POWER = 0.5;   // down, away from the launcher, when not shooting
     protected static final double RAMP_DOWN = 0.330;
     private static final double RAMP_UP = 0.935;   // same as the TeleOp
@@ -100,7 +105,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double TURRET_READY_DEG = 1.0; // was 3 - wait for a tight aim before feeding
 
     private Follower follower;
-    private AryanAxonTurret turret;
+    private TurretDrive turret;
     private Flywheel launcher;
     private DcMotor intake, transfer;
     protected Servo flowerServo;
@@ -173,10 +178,15 @@ public class AutoV6 extends LinearOpMode {
     private double turretTarget = Double.NaN;
     private String step = "init";
 
+    /** The turret this auto drives. Axon servo here; the MOTOR TURRET autos return a MotorTurret. */
+    protected TurretDrive createTurret() {
+        return new AryanAxonTurret(hardwareMap);
+    }
+
     @Override
     public void runOpMode() {
         normalKp = Flywheel.KP;
-        turret = new AryanAxonTurret(hardwareMap); // Axon servo turret: zeroed during INIT, must face FRONT
+        turret = createTurret(); // zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
         follower.setPose(PathsV6.start);
         goal = new RedHiveGoal(PathsV6.start.y());
@@ -210,7 +220,7 @@ public class AutoV6 extends LinearOpMode {
             Pose p = follower.pose();
             telemetry.addLine("Auto V6 ready. Turret facing robot FRONT? 4 preloads in?");
             telemetry.addData("TURRET ZERO", turret.zeroStatus());
-            telemetry.addData("Turret", "%+.1f°  (%.3f V)", turret.angleDeg(), turret.volts());
+            telemetry.addData("Turret", "%+.1f°  (%s)", turret.angleDeg(), turret.encoderText());
             telemetry.addData("Pose", "(%.1f, %.1f) %.1f°  (should be 53.0, 8.0, 90)",
                     p.x(), p.y(), Math.toDegrees(p.heading()));
             telemetry.update();
@@ -231,8 +241,8 @@ public class AutoV6 extends LinearOpMode {
         shotLaunchScale = PRELOAD_LAUNCH_EXTRA_SCALE; // first shot only: launcher 3% faster (spins up to it from START)
         sinceStart.reset();
 
-        // 1. Wait for the red HIVE to tip, then shoot the preloads from the start
-        waitForRedHive();
+        // 1. NO waiting for the HIVE to tip any more (it could wait forever): spin up SPINUP_SEC, then shoot the preloads
+        //    (waitForRedHive() is still below if it is ever wanted again)
         limelight.stop();
         // Launcher has been spinning since START: make sure it has had SPINUP_SEC before the first shot / moving
         holdFor(SPINUP_SEC - sinceStart.seconds(), "1. Launcher spinning up");
@@ -263,7 +273,7 @@ public class AutoV6 extends LinearOpMode {
         flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
         runPath(path5, "5. Path 5 -> corner (intaking)");
         // Path 6 ends 2 in short of the old spot so it stops pushing into the wall FLOWER (stall check kept as a backup)
-        runPathUntilStalled(path6, "5. Path 6 -> into the wall FLOWER");
+        runPathUntilStalled(path6, "5. Path 6 -> into the wall FLOWER", WALL_FLOWER_SPEED);
         holdFor(FLOWER_INTAKE_SEC, "5. Intaking from wall FLOWER");
 
         // 6. Path 7 -> back to (47, 130), shoot the last balls. Ramp stays DOWN while pulling straight back out of the
@@ -288,7 +298,7 @@ public class AutoV6 extends LinearOpMode {
         intakeOn = false;
         turretToFront = true;
         flowerServo.setPosition(RAMP_UP);
-        runPath(paths.parkFrom(follower.pose()), String.format("7. Park (started at %.1f s)", sinceStart.seconds()));
+        runPath(parkPath(paths, follower.pose()), String.format("7. Park (started at %.1f s)", sinceStart.seconds()));
 
         // Done: hold the park spot, everything else off
         mechanismsOn = false;
@@ -302,6 +312,11 @@ public class AutoV6 extends LinearOpMode {
 
     // ======================= STEP 3 (AutoV7 overrides) =======================
     private Path step3ToShot, step3ToFlower;
+
+    /** The park drive, from wherever the robot is after the last shots. AutoV6 / V7: straight to PathsV6's park spot. */
+    protected Path parkPath(PathsV6 paths, Pose from) {
+        return paths.parkFrom(from);
+    }
 
     /** Builds step 3's paths during INIT. AutoV6: path 2 to shooting spot 2, then path 3 (fast part). */
     protected void buildStep3Paths(PathsV6 paths) {
@@ -361,6 +376,7 @@ public class AutoV6 extends LinearOpMode {
 
     /** Wait (briefly, READY_TIMEOUT_SEC max) until the turret is on target - NOT the launcher - then feed for SHOOT_SEC. */
     protected void shoot(String status) {
+        aimRobot(status);
         ElapsedTime timer = new ElapsedTime();
         step = status + " (waiting for the turret)";
         while (running() && timer.seconds() < READY_TIMEOUT_SEC && !turretAimed()) { // launcher NOT waited for
@@ -445,6 +461,7 @@ public class AutoV6 extends LinearOpMode {
      * for `seconds` while the intake keeps pulling balls in - balls go straight through, no waiting for all 4.
      */
     private void intakeWhileShooting(double seconds, String status) {
+        aimRobot(status);
         ElapsedTime timer = new ElapsedTime();
         step = status + " (waiting for the turret)";
         while (running() && timer.seconds() < READY_TIMEOUT_SEC && !turretAimed()) { // launcher NOT waited for
@@ -469,6 +486,43 @@ public class AutoV6 extends LinearOpMode {
             updateRobot();
             telemetry.update();
         }
+    }
+
+
+    // ======================= NO TURRET: the ROBOT turns to aim (FixedTurret) =======================
+    /** NO TURRET autos: the robot turns until the launcher is within this of the goal, deg. */
+    private static final double ROBOT_AIM_TOLERANCE_DEG = 1.5;
+    /** NO TURRET autos: give up turning after this long and shoot anyway, s. */
+    private static final double ROBOT_AIM_TIMEOUT_SEC = 1.5;
+
+    /** True for the NO TURRET autos (fixed launcher): the robot turns to aim instead of a turret. */
+    protected boolean robotAims() {
+        return turret instanceof FixedTurret;
+    }
+
+    /** NO TURRET: turn the robot in place (holding its x / y) until the launcher points at the goal. */
+    private void aimRobot(String status) {
+        if (!robotAims()) return;
+        step = status + " (turning the robot to aim)";
+        ElapsedTime timer = new ElapsedTime();
+        double heldHeading = Double.NaN;
+        updateRobot();
+        while (running() && timer.seconds() < ROBOT_AIM_TIMEOUT_SEC) {
+            Pose pose = follower.pose();
+            if (Double.isNaN(turretTarget)) break;
+            double wanted = pose.heading() + Math.toRadians(turretTarget); // FixedTurret: target = turn still needed
+            if (Double.isNaN(heldHeading) || Math.abs(Math.toDegrees(wrapRad(wanted - heldHeading))) > 1.0) {
+                heldHeading = wanted;
+                follower.hold(PoseFactory.radians().of(pose.x(), pose.y(), heldHeading));
+            }
+            if (Math.abs(turretTarget) <= ROBOT_AIM_TOLERANCE_DEG) break;
+            updateRobot();
+            telemetry.update();
+        }
+    }
+
+    private static double wrapRad(double a) {
+        return Math.atan2(Math.sin(a), Math.cos(a));
     }
 
     // ======================= EVERY LOOP =======================
