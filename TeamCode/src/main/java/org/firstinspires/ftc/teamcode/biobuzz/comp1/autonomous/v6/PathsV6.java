@@ -111,6 +111,14 @@ public class PathsV6 {
         return Paths.curve(BOTTOM_SHOT, v7UpControl1, v7UpControl2, p3Approach).linear(BOTTOM_SHOT, p3Approach);
     }
 
+    /** AutoV8: AutoV5's park spot (end of the Far auto), next to the red HIVE frame on the left side, facing 125 deg. */
+    private final Pose v5ParkEnd = P.of(13.400270105717619, 96.15005452351028, 125);
+
+    /** AutoV8: straight line from the robot's current pose (the last shooting spot) to AutoV5's park spot. */
+    public Path parkToV5Spot(Pose from) {
+        return Paths.line(from, v5ParkEnd).linear(from, v5ParkEnd);
+    }
+
     /** Straight line from the robot's current pose to the park spot, turning to 125 deg on the way. */
     public Path parkFrom(Pose from) {
         return Paths.line(from, parkEnd).linear(from, parkEnd);

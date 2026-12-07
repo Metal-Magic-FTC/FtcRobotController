@@ -20,6 +20,8 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.pedro.Constants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.AryanAxonTurret;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretDrive;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.FixedTurret;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.ShootOnMove;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
@@ -64,6 +66,7 @@ import java.util.List;
  *   L2 (left trigger)  - SHOOT (hold): transfer feeds up into the launcher
  *   TRIANGLE           - SLOW LAUNCH mode on / off: the transfer feeds at 0.5 instead of 0.8
  *   L1 (left bumper)   - hold: flower ramp DOWN (otherwise UP the whole match)
+ *   SQUARE (hold)      - NO TURRET TeleOps only: the ROBOT turns itself to aim at the goal (driving still works)
  *
  * gamepad2 (OPERATOR - everything technical):
  *   X               - LIMELIGHT on / off (off = no tag locks, corrections or force updates; odometry only)
@@ -224,7 +227,7 @@ public class AryansTeleOpRed extends LinearOpMode {
 
     private Follower follower;
     private Limelight3A limelight;
-    private AryanAxonTurret turret;
+    private TurretDrive turret;
     private final RedHiveGoal goal = new RedHiveGoal(0);
     private final ElapsedTime clock = new ElapsedTime();
 
@@ -293,17 +296,40 @@ public class AryansTeleOpRed extends LinearOpMode {
     private List<TagObservation> lastTags;
     private HiveTilt lastRedTilt, lastBlueTilt;
     private double lastVisionError = Double.NaN;
+    // ---- NO TURRET TeleOps (FixedTurret): gamepad1 SQUARE held = the robot turns itself to aim ----
+    /** Turn power per degree the robot is off the goal. */
+    private static final double ROBOT_AIM_KP = 0.02;
+    /** Most turn power the aim assist uses. */
+    private static final double ROBOT_AIM_MAX_TURN = 0.5;
+    /** Closer than this (deg) = aimed, no turning. */
+    private static final double ROBOT_AIM_TOLERANCE_DEG = 1.0;
+    /** How far the robot still has to turn to aim (+ = left), from the last loop. NaN = unknown. */
+    private double robotAimDeg = Double.NaN;
+
+    /** True for the NO TURRET TeleOps: the launcher is fixed, so the robot aims. */
+    protected boolean robotAims() {
+        return turret instanceof FixedTurret;
+    }
+
+    /** The turret this TeleOp drives. Axon servo here; the MOTOR TURRET TeleOps return a MotorTurret. */
+    protected TurretDrive createTurret() {
+        return new AryanAxonTurret(hardwareMap);
+    }
+
     @Override
     public void runOpMode() {
-        turret = new AryanAxonTurret(hardwareMap); // ZEROES the turret here: it must face the FRONT at INIT
+        turret = createTurret(); // ZEROES the turret here: it must face the FRONT at INIT
         // TELEOP-ONLY turret tuning (the Autos keep the shared AxonTurretController gains): it was wobbling when it
         // should be still - a 0.5 deg band is about the size of the encoder noise, and every correction is at least
         // the servo's dead-zone push (0.073), so it hunted back and forth. Rest inside 1 deg, don't restart until 2 deg
         // off, and softer / smoother damping.
-        turret.toleranceDegOverride = TELEOP_TURRET_TOLERANCE_DEG;
-        turret.restExitDeg = TELEOP_TURRET_REST_EXIT_DEG;
-        turret.kdOverride = TELEOP_TURRET_KD;
-        turret.errorRateSmoothing = TELEOP_TURRET_D_SMOOTHING;
+        if (turret instanceof AryanAxonTurret) { // servo only: the motor turret uses Nandu's PIDF as tuned
+            AryanAxonTurret axon = (AryanAxonTurret) turret;
+            axon.toleranceDegOverride = TELEOP_TURRET_TOLERANCE_DEG;
+            axon.restExitDeg = TELEOP_TURRET_REST_EXIT_DEG;
+            axon.kdOverride = TELEOP_TURRET_KD;
+            axon.errorRateSmoothing = TELEOP_TURRET_D_SMOOTHING;
+        }
         initMechanisms();
 
         telemetry.addLine("Calibrating Pinpoint - keep the robot STILL");
@@ -338,7 +364,12 @@ public class AryansTeleOpRed extends LinearOpMode {
 
             double fwd = -gamepad1.left_stick_y, strafe = -gamepad1.left_stick_x;
             double gain = driveGain(Math.hypot(fwd, strafe));
-            follower.manual(fwd * gain, strafe * gain, turnCurve(-gamepad1.right_stick_x));
+            double turn = turnCurve(-gamepad1.right_stick_x);
+            if (robotAims() && gamepad1.square && !Double.isNaN(robotAimDeg)) { // NO TURRET: robot aims itself
+                turn = Math.abs(robotAimDeg) <= ROBOT_AIM_TOLERANCE_DEG ? 0
+                        : Math.max(-ROBOT_AIM_MAX_TURN, Math.min(ROBOT_AIM_MAX_TURN, ROBOT_AIM_KP * robotAimDeg));
+            }
+            follower.manual(fwd * gain, strafe * gain, turn);
 
             Pose pose = updatePose();
             updateVision(pose);
@@ -406,6 +437,7 @@ public class AryansTeleOpRed extends LinearOpMode {
                 targetDeg = turret.holdDeg(stillDeg);
             }
             if (turretHome) stillDeg = Double.NaN;
+            robotAimDeg = robotAims() && autoAim && localized ? targetDeg : Double.NaN; // FixedTurret: turn still needed
 
             updateMechanisms(pose);
 

@@ -21,7 +21,7 @@ import com.qualcomm.robotcore.util.Range;
  * Angles: 0 = front, + = counter-clockwise from above (robot left), degrees. Gains: AxonTurretController (KP, KD, KV,
  * KS_LEFT / KS_RIGHT, TOLERANCE_DEG, MAX_POWER, SLEW_PER_SEC) - tune them with "Aryan Axon Turret Tuner".
  */
-public class AryanAxonTurret {
+public class AryanAxonTurret implements TurretDrive {
 
     // ======================= TRAVEL (degrees from FRONT, + = left / counter-clockwise) =======================
     /** LEFT (counter-clockwise) stop. */
@@ -175,6 +175,10 @@ public class AryanAxonTurret {
     /** How many encoder readings the glitch filter has thrown away since INIT. */
     public int glitchCount() {
         return glitchCount;
+    }
+
+    public String encoderText() {
+        return String.format(java.util.Locale.US, "%.3f V", volts);
     }
 
     public double volts() {
