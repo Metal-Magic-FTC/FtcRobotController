@@ -32,6 +32,12 @@ public class OdoOnlyTeleOpRed extends AryansTeleOpRed {
         return top ? GOAL_TOP_Y : GOAL_BOTTOM_Y;
     }
 
+    /** Turret runs EXACTLY the tuned AxonTurretController gains (AryanAxonTurretTuner), no TeleOp-only tweaks. */
+    @Override
+    protected boolean useTeleOpTurretTweaks() {
+        return false;
+    }
+
     @Override
     protected boolean odometryOnly() {
         return true;

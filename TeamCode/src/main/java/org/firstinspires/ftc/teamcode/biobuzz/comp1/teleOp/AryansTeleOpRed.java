@@ -99,6 +99,14 @@ public class AryansTeleOpRed extends LinearOpMode {
         return false;
     }
 
+    /**
+     * true = the TeleOp-only turret tweaks (TELEOP_TURRET_*: tolerance 1, rest zone 2, softer D) replace part of the
+     * tuned AxonTurretController gains. false = the turret runs EXACTLY the tuned AxonTurretController gains.
+     */
+    protected boolean useTeleOpTurretTweaks() {
+        return true;
+    }
+
     /** ODOMETRY ONLY: where the robot starts, and where gamepad1 CIRCLE puts the odometry. */
     protected Pose odometryStartPose() {
         return CORNER_POSE;
@@ -345,7 +353,7 @@ public class AryansTeleOpRed extends LinearOpMode {
         // should be still - a 0.5 deg band is about the size of the encoder noise, and every correction is at least
         // the servo's dead-zone push (0.073), so it hunted back and forth. Rest inside 1 deg, don't restart until 2 deg
         // off, and softer / smoother damping.
-        if (turret instanceof AryanAxonTurret) { // servo only: the motor turret uses Nandu's PIDF as tuned
+        if (turret instanceof AryanAxonTurret && useTeleOpTurretTweaks()) { // servo only; motor turret = Nandu's PIDF
             AryanAxonTurret axon = (AryanAxonTurret) turret;
             axon.toleranceDegOverride = TELEOP_TURRET_TOLERANCE_DEG;
             axon.restExitDeg = TELEOP_TURRET_REST_EXIT_DEG;
