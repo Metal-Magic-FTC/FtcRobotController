@@ -91,6 +91,19 @@ public class AryansTeleOpRed extends LinearOpMode {
         return false;
     }
 
+    /**
+     * ODOMETRY ONLY subclasses return true: no Limelight at all (not even started). The robot is localized from START at
+     * odometryStartPose(), and gamepad1 CIRCLE resets the odometry to that pose. gamepad2 X / dpad left / B do nothing.
+     */
+    protected boolean odometryOnly() {
+        return false;
+    }
+
+    /** ODOMETRY ONLY: where the robot starts, and where gamepad1 CIRCLE puts the odometry. */
+    protected Pose odometryStartPose() {
+        return CORNER_POSE;
+    }
+
     /** The "NO BATT COMP" subclasses return false: the launcher gets no battery-voltage compensation. */
     protected boolean launcherVoltageCompensation() {
         return true;
@@ -338,10 +351,17 @@ public class AryansTeleOpRed extends LinearOpMode {
         // AFTER Constants.create and launcher.init: both switch the hubs to AUTO caching, this switches them to MANUAL.
         BulkReader bulk = new BulkReader(hardwareMap);
 
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        limelight.setPollRateHz(100);
-        limelight.pipelineSwitch(HiveTagGeometry.APRILTAG_PIPELINE);
-        limelight.start();
+        if (odometryOnly()) {
+            limelightOn = false; // never turned on
+            follower.setPose(odometryStartPose());
+            localized = true;
+            odoResetStatus = "starting pose set at INIT";
+        } else {
+            limelight = hardwareMap.get(Limelight3A.class, "limelight");
+            limelight.setPollRateHz(100);
+            limelight.pipelineSwitch(HiveTagGeometry.APRILTAG_PIPELINE);
+            limelight.start();
+        }
 
         // Localize during INIT too, so the robot can already be located when START is pressed.
         while (opModeInInit()) {
@@ -376,12 +396,13 @@ public class AryansTeleOpRed extends LinearOpMode {
             pose = follower.pose();
 
             if (gamepad2.aWasPressed()) autoAim = !autoAim;
-            if (gamepad2.xWasPressed()) {
+            if (odometryOnly() && gamepad1.circleWasPressed()) odometryStartReset(); // robot is at the start pose
+            if (gamepad2.xWasPressed() && !odometryOnly()) {
                 limelightOn = !limelightOn;
                 forcePending = false;
                 lockFrames.clear();
             }
-            if (gamepad2.bWasPressed()) relocalize();
+            if (gamepad2.bWasPressed() && !odometryOnly()) relocalize();
             if (gamepad2.yWasPressed()) odometryCornerReset();
             if (gamepad2.leftStickButtonWasPressed()) shootOnMove = !shootOnMove;
             if (localized) {
@@ -452,7 +473,7 @@ public class AryansTeleOpRed extends LinearOpMode {
         Flywheel.BOOST_EXIT_FRACTION = NORMAL_BOOST_EXIT;
         intake.setPower(0);
         transfer.setPower(0);
-        limelight.stop();
+        if (limelight != null) limelight.stop();
     }
 
     // ======================= INTAKE / TRANSFER / LAUNCHER =======================
@@ -600,6 +621,17 @@ public class AryansTeleOpRed extends LinearOpMode {
     }
 
     // ======================= TURN FEEL =======================
+    /** ODOMETRY ONLY, gamepad1 CIRCLE: the robot is at odometryStartPose() - set the odometry there. */
+    private void odometryStartReset() {
+        Pose start = odometryStartPose();
+        follower.setPose(start);
+        turret.resetHeadingTracking(); // the pose jumped - don't read it as the robot moving
+        poseHistory.clear();
+        localized = true;
+        odoResetStatus = String.format(java.util.Locale.US, "gp1 CIRCLE: reset to START (%.1f, %.1f) %.0f° at %.1f s",
+                start.x(), start.y(), Math.toDegrees(start.heading()), clock.seconds());
+    }
+
     /** -1..1 stick -> -TURN_MAX..TURN_MAX: deadband removed smoothly, then stick^TURN_POWER (sign kept). */
     private static double turnCurve(double stick) {
         double a = Math.abs(stick);
