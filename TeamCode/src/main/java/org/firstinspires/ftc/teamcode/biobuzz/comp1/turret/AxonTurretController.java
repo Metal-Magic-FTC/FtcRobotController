@@ -49,7 +49,7 @@ public class AxonTurretController {
      * AryanAxonTurret only: the power the Axon needs before it moves at all (its CR deadband), each way. Every command
      * is pushed past it, so small errors still move the turret. Tuned 12/4 (was 0.047 each). Re-measure: tuner START.
      */
-    public static double KS_LEFT = 0.073, KS_RIGHT = 0.074;
+    public static double KS_LEFT = 0.0730, KS_RIGHT = 0.0895;
     /**
      * The Axon in CR mode ignores powers smaller than this (its neutral deadband). Every non-zero command is shifted
      * up past it, so small corrections (slow tracking while the robot turns) actually move the turret instead of
@@ -59,10 +59,10 @@ public class AxonTurretController {
     public static final double KS_RAMP_DEG = 4.0;
     /** Inside this error the turret stops correcting (only the robot-rotation feedforward + damping stay on). */
     public static double TOLERANCE_DEG = 0.5;
-    public static double MAX_POWER = 0.7;   // not final: AryanAxonTurretTuner tunes it
+    public static double MAX_POWER = 0.64;   // not final: AryanAxonTurretTuner tunes it
     public static final double MANUAL_POWER = 0.3;
     /** Max change in power per second (keeps big swings from jerking the robot). */
-    public static double SLEW_PER_SEC = 5.324; // not final: AryanAxonTurretTuner tunes it
+    public static double SLEW_PER_SEC = 5.3; // not final: AryanAxonTurretTuner tunes it
 
     private final CRServo servo;
     private final AxonEncoder encoder;
