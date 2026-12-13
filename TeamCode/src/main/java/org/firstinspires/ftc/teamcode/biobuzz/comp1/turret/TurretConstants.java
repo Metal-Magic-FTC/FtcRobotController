@@ -56,7 +56,7 @@ public final class TurretConstants {
     public static final double LIMIT_SLOWDOWN_DEG = 30.0;
 
     /** Turret rotation center relative to robot center, inches (forward = robot front, left = robot left). */
-    public static final double TURRET_FORWARD_IN = -16.5 / 4.0; // middle of the back half (robot length 16.5). MEASURE.
+    public static final double TURRET_FORWARD_IN = -16.0 / 4.0; // middle of the back half (robot length 16.5). MEASURE.
     public static final double TURRET_LEFT_IN = 0.0;
 
     public static double ticksToDeg(double ticks) {
