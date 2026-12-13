@@ -6,7 +6,8 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 
 /**
- * Auto V9 paths (RED): V6's paths with V8's park spot. Field: +X toward the blue wall, +Y away from the audience, heading 0 = +X, CCW positive.
+ * Auto V9 paths (RED): V6's paths with V8's park spot, plus V7's bottom-cell shot for when the TOP cell is down.
+ * Field: +X toward the blue wall, +Y away from the audience, heading 0 = +X, CCW positive.
  * Headings use the shortest turn between each path's start and end heading.
  */
 public class PathsV9 {
@@ -66,8 +67,28 @@ public class PathsV9 {
     /* garden to shoot2  */
     public Path path2() {
         return Paths.curve(p1End, p2Control1, p2Control2, p2Control3, p2Control4, p2Control5, p2End)
-                .linear(p1End, p2End);
+                .heading((curve, t) -> p2Heading(t));
     }
+
+    /**
+     * Path 2's heading. V6 turned past the red wall (270 -> 180 -> 90), so the camera never saw the HIVE. V9 turns the
+     * other way: it faces the HIVE (LOOK_HEADING_DEG) while driving up the left lane, about y 25 to 70, so the camera
+     * can read which cell is up, then turns on to 90. Same curve, same end. Robot edges stay >= 6 in from the HIVE
+     * frame and >= 2 in from everything else.
+     */
+    private static final double LOOK_HEADING_DEG = 40, LOOK_START_T = 0.18, LOOK_END_T = 0.34, TURN_DONE_T = 0.80;
+
+    private static double p2Heading(double t) {
+        return Math.toRadians(-90 + (LOOK_HEADING_DEG + 90) * smooth(t / LOOK_START_T)
+                + (90 - LOOK_HEADING_DEG) * smooth((t - LOOK_END_T) / (TURN_DONE_T - LOOK_END_T)));
+    }
+
+    /** 0 -> 1 with no sudden start or stop. */
+    private static double smooth(double u) {
+        u = Math.max(0, Math.min(1, u));
+        return u * u * (3 - 2 * u);
+    }
+
     /* shoot2 to flower  */
     public Path path3Fast() {
         return Paths.curve(p2End, p3Control, p3Approach).constant(p3End);
@@ -93,8 +114,46 @@ public class PathsV9 {
     }
 
 
-    /** Straight line from the robot's current pose to the park spot, turning to 125 deg on the way. */
-    public Path parkFrom(Pose from) {
-        return Paths.line(from, parkEnd).linear(from, parkEnd);
+    // ======================= TOP CELL DOWN: shoot the GARDEN balls into the BOTTOM cell (from V7) =======================
+    /** V5 / V7's bottom-half shooting spot. */
+    public static final Pose BOTTOM_SHOT = P.of(43.55600787593538, 14.755595961245977, 180);
+    /** Up the left side, well left of the HIVE frame, to just below the FLOWER (V7's path). */
+    private final Pose upControl1 = P.of(20, 30, 0);
+    private final Pose upControl2 = P.of(18, 125, 0);
+    /** Past this y the robot is too far up the lane to turn back. */
+    public static final double TURN_BACK_MAX_Y = 70;
+
+    /** From wherever the camera saw that the top cell is down, back to the bottom shooting spot. */
+    public Path toBottomShot(Pose from) {
+        return Paths.curve(from, P.of(27, 28, 0), BOTTOM_SHOT).linear(from, BOTTOM_SHOT);
     }
+
+    /** Bottom shooting spot -> just below the FLOWER (path 3's approach point). */
+    public Path bottomShotToFlower() {
+        return Paths.curve(BOTTOM_SHOT, upControl1, upControl2, p3Approach).linear(BOTTOM_SHOT, p3Approach);
+    }
+
+    // ======================= PARK =======================
+    /**
+     * Current pose -> park spot, turning to 125 deg on the way: a straight line from the top half. From the bottom half
+     * it first goes sideways out from the red wall, so it can't drag along the wall FLOWER.
+     */
+    public Path parkFrom(Pose from) {
+        if (from.y() > PARK_STRAIGHT_MIN_Y) return Paths.line(from, parkEnd).linear(from, parkEnd);
+        return Paths.curve(from, P.of(27, from.y(), 0), P.of(24, 75, 0), parkEnd).linear(from, parkEnd);
+    }
+
+    private static final double PARK_STRAIGHT_MIN_Y = 70;
+
+    /**
+     * Seconds parkFrom() needs from here (a bit generous). speed: how fast the robot is going now, in/s - it may have to
+     * brake and turn around first. Raise PARK_BASE_SEC if it ever parks late.
+     */
+    public double parkDriveSec(Pose from, double speed) {
+        double distance = Math.hypot(from.x() - parkEnd.x(), from.y() - parkEnd.y());
+        if (from.y() <= PARK_STRAIGHT_MIN_Y) distance = 1.2 * distance + 10;
+        return PARK_BASE_SEC + distance / PARK_SPEED_IN_S + PARK_BRAKE_SEC_PER_IN_S * speed;
+    }
+
+    private static final double PARK_BASE_SEC = 0.7, PARK_SPEED_IN_S = 40, PARK_BRAKE_SEC_PER_IN_S = 0.012;
 }

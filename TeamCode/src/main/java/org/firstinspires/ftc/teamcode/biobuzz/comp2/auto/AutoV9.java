@@ -4,7 +4,9 @@ import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 import com.pedropathing.paths.Path;
+import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -23,12 +25,20 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.RedHiveGoal;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.turret.TurretConstants;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.HiveTilt;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagObservation;
+import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TiltState;
+import org.firstinspires.ftc.teamcode.biobuzz.comp2.RobotHandoff;
 
 
 /**
  * AUTO V9 (RED, close side, Axon turret): V6's routine (GARDEN balls go into the TOP cell from shooting spot 2) with
- * V8's park spot: (13.4, 96.2) facing 125 deg, next to the red HIVE frame.
+ * V8's park spot: (13.4, 96.2) facing 125 deg, next to the red HIVE frame. New in V9:
+ *   - SECOND SHOTS GO IN THE CELL THAT IS UP: driving up from the GARDEN the camera looks at the HIVE. If the TOP cell is
+ *     clearly still down (the preloads did not tip it), it turns back and shoots into the BOTTOM cell like V7. If the
+ *     camera can't tell, it does the normal TOP shot.
+ *   - PARKS AT THE LAST SECOND: keeps scoring until it only just has time to drive to park, then drops everything.
+ *   - Tells the COMP 2 TeleOp where the robot ended (RobotHandoff).
  */
 @Autonomous(name = "!!! COMP 2 AUTO CLOSE V9 RED", group = "BioBuzz Comp 2")
 public class AutoV9 extends LinearOpMode {
@@ -65,12 +75,17 @@ public class AutoV9 extends LinearOpMode {
     private static final double INTO_FLOWER_SPEED = 0.6; // was 0.4
     /** Path 6 into the wall FLOWER (second FLOWER) at this fraction of top speed, so it hits it less hard (was full speed). */
     private static final double WALL_FLOWER_SPEED = 0.6;
-    /** Be parked by this many seconds after START, no matter what (the auto is 30 s). */
-    private static final double PARK_BY_SEC = 29.0;
-    /** Time budget for the straight-line park drive (~48 in from the last shooting spot). */
-    private static final double PARK_DRIVE_SEC = 2.0;
-    /** At this time every step is cut short and the robot drives to park. */
-    private static final double PARK_START_SEC = PARK_BY_SEC - PARK_DRIVE_SEC;
+    /**
+     * LAST-SECOND PARK: be parked by this many seconds after START (the auto is 30 s). The moment the robot only just has
+     * time left for the drive (PathsV9.parkDriveSec, from wherever it is), every step is cut short and it goes to park.
+     */
+    private static final double PARK_BY_SEC = 29.5;
+    private boolean outOfTime = false;
+    /** HIVE check: this many camera frames in a row must agree (a moving HIVE never counts). */
+    private static final int HIVE_CONFIRM_FRAMES = 4;
+    /** ...each with at least this many tags. */
+    private static final int HIVE_MIN_TAGS = 2;
+    private String hiveCheck = "not checked yet";
     /**
      * Auto V6 only: Pedro's max forward / strafe speed x this while the auto runs (1.05 = 5% higher), put back in
      * stopAll() because Constants is shared with the TeleOp and every other auto. The motors are already at full power,
@@ -189,6 +204,7 @@ public class AutoV9 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        RobotHandoff.clear(); // a pose from an earlier run is not where the robot is now
         normalKp = Flywheel.KP;
         turret = createTurret(); // zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
@@ -246,8 +262,7 @@ public class AutoV9 extends LinearOpMode {
         sinceStart.reset();
 
         // 1. NO waiting for the HIVE to tip any more (it could wait forever): spin up SPINUP_SEC, then shoot the preloads
-        //    (waitForRedHive() is still below if it is ever wanted again)
-        limelight.stop();
+        //    (waitForRedHive() is still below if it is ever wanted again). The Limelight stays on for step 3's HIVE check.
         // Launcher has been spinning since START: make sure it has had SPINUP_SEC before the first shot / moving
         holdFor(SPINUP_SEC - sinceStart.seconds(), "1. Launcher spinning up");
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
@@ -295,14 +310,24 @@ public class AutoV9 extends LinearOpMode {
         fixedLaunchScale = 1.0;
         aimOffsetDeg = 0;
 
-        // 7. Park: intake off, turret to 0 (front) for TeleOp. Straight line from wherever the robot is, after ALL the
-        //    last shots (no forced park deadline any more - see running()).
+        // 7. Park: intake off, turret to 0 (front) for TeleOp. From wherever the robot is: after the last shots, or
+        //    earlier if running() said there is only just time left to park.
+        limelight.stop();
+        String why = outOfTime ? "LAST SECOND" : "all shots done";
         parking = true;
         feeding = false;
         intakeOn = false;
         turretToFront = true;
-        flowerServo.setPosition(RAMP_UP);
-        runPath(parkPath(paths, follower.pose()), String.format("7. Park (started at %.1f s)", sinceStart.seconds()));
+        boolean atWallFlower = follower.pose().x() < 19.0 && follower.pose().y() < PathsV9.TURN_BACK_MAX_Y;
+        if (outOfTime && atWallFlower) {
+            flowerServo.setPosition(RAMP_DOWN);                          // still in the wall FLOWER: back out first,
+            rampUpAtX = 19.0;                                            // same as step 6
+        } else {
+            flowerServo.setPosition(RAMP_UP);
+        }
+        runPath(parkPath(paths, follower.pose()), String.format("7. Park (%s, started at %.1f s)", why, sinceStart.seconds()));
+
+        flowerServo.setPosition(RAMP_UP);                                // make sure it is up
 
         // Done: hold the park spot, everything else off
         mechanismsOn = false;
@@ -315,7 +340,10 @@ public class AutoV9 extends LinearOpMode {
     }
 
     // ======================= STEP 3 =======================
-    private Path step3ToShot, step3ToFlower;
+    private Path step3ToShot, step3ToFlower, bottomShotToFlower;
+    private PathsV9 step3Paths;
+    /** V7's aim correction for the bottom shooting spot: cancels the AIM_* trims (-3 deg), which were tuned elsewhere. */
+    private static final double BOTTOM_SHOT_AIM_OFFSET_DEG = 3.0;
 
     /** The park drive, from wherever the robot is after the last shots. Straight to PathsV9's park spot. */
     protected Path parkPath(PathsV9 paths, Pose from) {
@@ -326,15 +354,23 @@ public class AutoV9 extends LinearOpMode {
     protected void buildStep3Paths(PathsV9 paths) {
         step3ToShot = paths.path2();
         step3ToFlower = paths.path3Fast();
+        bottomShotToFlower = paths.bottomShotToFlower();
+        step3Paths = paths;
     }
 
     /**
      * Step 3, after intaking at the GARDEN: drives path 2 to shooting spot 2 (top half, shoots into the TOP
-     * cell), then path 3's fast part to just below the FLOWER with the ramp DOWN.
+     * cell), then path 3's fast part to just below the FLOWER with the ramp DOWN. On the way up the camera checks the
+     * HIVE: if the TOP cell is down, these balls go into the BOTTOM cell instead.
      */
     protected void shootGardenBallsThenGoToFlower() {
         shotLaunchScale = SECOND_LAUNCH_SCALE;                           // 3% slower (spins down to it on the way)
-        runPath(step3ToShot, "3. Path 2 -> shooting spot 2");
+        boolean topCellDown = runPathCheckingHive(step3ToShot, "3. Path 2 -> shooting spot 2 (checking the HIVE)");
+        limelight.stop();
+        if (topCellDown) {
+            shootGardenBallsIntoBottomCell();
+            return;
+        }
         aimOffsetDeg = PRELOAD_AIM_OFFSET_DEG;
         holdFor(SECOND_SHOT_PAUSE_SEC, "3. Settling before the spot 2 shots");
         shoot("3. Shooting at spot 2");
@@ -344,6 +380,62 @@ public class AutoV9 extends LinearOpMode {
         runPath(step3ToFlower, "4. Path 3 -> below the FLOWER (full speed)");
     }
 
+    /** The TOP cell is down: turn back to V7's bottom shooting spot, shoot there, then up to just below the FLOWER. */
+    private void shootGardenBallsIntoBottomCell() {
+        runPath(step3Paths.toBottomShot(follower.pose()), "3. TOP cell is DOWN -> bottom shooting spot");
+        aimOffsetDeg = BOTTOM_SHOT_AIM_OFFSET_DEG;
+        holdFor(SECOND_SHOT_PAUSE_SEC, "3. Settling before the bottom-cell shots");
+        shoot("3. Shooting into the BOTTOM cell");
+        aimOffsetDeg = 0;
+        shotLaunchScale = 1.0;
+        flowerServo.setPosition(RAMP_DOWN);                              // FLOWER ramp DOWN to pull balls out
+        runPath(bottomShotToFlower, "4. Bottom spot -> below the FLOWER");
+    }
+
+    /**
+     * runPath, but the camera watches our HIVE on the way. Returns true (and stops following the path) as soon as it is
+     * sure the TOP cell is DOWN: HIVE_CONFIRM_FRAMES new frames in a row with the BOTTOM (audience) cell resting up.
+     * Anything else - TOP cell up, still swinging, no tags, no camera - finishes the path and returns false.
+     */
+    private boolean runPathCheckingHive(Path path, String status) {
+        step = status;
+        hiveCheck = "looking, no tags yet";
+        follower.follow(path);
+        ElapsedTime timer = new ElapsedTime();
+        double lastStamp = Double.NaN;
+        TiltState last = TiltState.UNKNOWN;
+        int frames = 0;
+        boolean done = false;
+        while (running() && follower.isBusy() && timer.seconds() < PATH_TIMEOUT_SEC) {
+            updateRobot();
+            telemetry.update();
+            if (done) continue;
+            if (follower.pose().y() > PathsV9.TURN_BACK_MAX_Y) {
+                done = true;
+                hiveCheck = "not sure (last: " + last.label + ") - normal TOP shot";
+                continue;
+            }
+            LLResult result = limelight.getLatestResult();
+            if (result == null || !result.isValid() || result.getTimestamp() == lastStamp) continue;
+            lastStamp = result.getTimestamp();
+            HiveTilt tilt = HiveTagGeometry.measureHive(HiveTagGeometry.readTags(result, blueAlliance()), Hive.RED);
+            if (tilt.tagCount < HIVE_MIN_TAGS) continue;
+            frames = tilt.state == last ? frames + 1 : 1;
+            last = tilt.state;
+            hiveCheck = String.format("%s  (%d/%d frames)", last.label, frames, HIVE_CONFIRM_FRAMES);
+            if (frames < HIVE_CONFIRM_FRAMES) continue;
+            if (last == TiltState.AUDIENCE_UP) {
+                hiveCheck = "TOP cell DOWN - shooting the BOTTOM cell";
+                return true;
+            }
+            if (last == TiltState.SCORING_UP) {
+                hiveCheck = "TOP cell up - normal TOP shot";
+                done = true;
+            }
+        }
+        return false;
+    }
+
     // ======================= STEPS =======================
 
     /**
@@ -351,12 +443,16 @@ public class AutoV9 extends LinearOpMode {
      * where the red tags face away until the HIVE tips; from V6's audience-side start they may be visible before it.
      */
     /**
-     * Still OK to keep doing the current step. The forced park at PARK_START_SEC is OFF: every step (all the last shots
-     * included) runs to the end, and the robot parks only after them. Put the deadline back with
-     *   return opModeIsActive() && (parking || sinceStart.seconds() < PARK_START_SEC);
+     * Still OK to keep doing the current step. LAST-SECOND PARK: turns false once there is only just enough time left to
+     * drive to the park spot from where the robot is now. Then every step ends at once and runOpMode goes to the park.
      */
     private boolean running() {
-        return opModeIsActive();
+        if (!opModeIsActive()) return false;
+        if (parking) return true;
+        Velocity v = follower.velocity();
+        double parkSec = step3Paths.parkDriveSec(follower.pose(), Math.hypot(v.vx, v.vy));
+        if (sinceStart.seconds() >= PARK_BY_SEC - parkSec) outOfTime = true;
+        return !outOfTime;
     }
 
     private void waitForRedHive() {
@@ -536,6 +632,7 @@ public class AutoV9 extends LinearOpMode {
         follower.update();
         turret.update(); // Axon encoder
         Pose pose = follower.pose();
+        RobotHandoff.save(pose, blueAlliance()); // the TeleOp starts from here
         turret.updateHeading(pose.heading());
         goal.update(pose.y());
 
@@ -595,6 +692,7 @@ public class AutoV9 extends LinearOpMode {
 
     private void addTelemetry(Pose pose) {
         telemetry.addData("Step", step);
+        telemetry.addData("HIVE check", hiveCheck);
         telemetry.addData("Pose", "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         telemetry.addData("Aiming at", "%s cell (%.1f, %.1f)", goal.aimingTop() ? "TOP" : "BOTTOM", goal.x(), goal.y());
         telemetry.addData("Turret", "%.1f° -> %s", turret.angleDeg(),
