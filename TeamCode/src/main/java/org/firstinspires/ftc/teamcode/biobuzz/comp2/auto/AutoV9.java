@@ -6,6 +6,7 @@ import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -25,7 +26,12 @@ import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.Hive;
 import org.firstinspires.ftc.teamcode.biobuzz.comp1.vision.HiveTagGeometry.TagObservation;
 
 
-public class AutoV6 extends LinearOpMode {
+/**
+ * AUTO V9 (RED, close side, Axon turret): V6's routine (GARDEN balls go into the TOP cell from shooting spot 2) with
+ * V8's park spot: (13.4, 96.2) facing 125 deg, next to the red HIVE frame.
+ */
+@Autonomous(name = "!!! COMP 2 AUTO CLOSE V9 RED", group = "BioBuzz Comp 2")
+public class AutoV9 extends LinearOpMode {
 
     /** BLUE subclasses return true: every AprilTag is read as its 180 deg rotated twin (HiveTagGeometry.rotatedTagId). */
     protected boolean blueAlliance() {
@@ -125,7 +131,7 @@ public class AutoV6 extends LinearOpMode {
     private static final double PRELOAD_LAUNCH_EXTRA_SCALE = 1.01; // preloads: 2% less than 1.03 (1.03 x 0.98)
     /** Launcher scale for the current shot only (PRELOAD_LAUNCH_EXTRA_SCALE until the preloads are shot, then 1). */
     protected double shotLaunchScale = 1.0;
-    /** Second shot (after the GARDEN; AutoV7's bottom-cell shot too): was ~3% too fast. */
+    /** Second shot (after the GARDEN): was ~3% too fast. */
     protected static final double SECOND_LAUNCH_SCALE = 0.95; // 2% less than 0.97 (0.97 x 0.98)
     /** Pause before the second shot so the robot settles after the drive. */
     protected static final double SECOND_SHOT_PAUSE_SEC = 0.25;
@@ -186,8 +192,8 @@ public class AutoV6 extends LinearOpMode {
         normalKp = Flywheel.KP;
         turret = createTurret(); // zeroed during INIT, must face FRONT
         follower = Constants.create(hardwareMap);
-        follower.setPose(PathsV6.start);
-        goal = new RedHiveGoal(PathsV6.start.y());
+        follower.setPose(PathsV9.start);
+        goal = new RedHiveGoal(PathsV9.start.y());
 
         launcher = new Flywheel();
         launcher.init(hardwareMap);
@@ -205,7 +211,7 @@ public class AutoV6 extends LinearOpMode {
         limelight.start();
 
         // Build the paths during INIT so START is instant
-        PathsV6 paths = new PathsV6();
+        PathsV9 paths = new PathsV9();
         buildStep3Paths(paths); // during INIT, so START is instant
         Path path1 = paths.path1(), path2 = paths.path2(), path3Fast = paths.path3Fast(), path3Slow = paths.path3Slow(),
                 path5 = paths.path5(), path6 = paths.path6(),
@@ -216,7 +222,7 @@ public class AutoV6 extends LinearOpMode {
             follower.update();
             turret.update(); // wakes the Axon and takes "front" once its reading is steady
             Pose p = follower.pose();
-            telemetry.addLine("Auto V6 ready. Turret facing robot FRONT? 4 preloads in?");
+            telemetry.addLine("Auto V9 ready. Turret facing robot FRONT? 4 preloads in?");
             telemetry.addData("TURRET ZERO", turret.zeroStatus());
             telemetry.addData("Turret", "%+.1f°  (%s)", turret.angleDeg(), turret.encoderText());
             telemetry.addData("Pose", "(%.1f, %.1f) %.1f°  (should be 53.0, 8.0, 90)",
@@ -255,7 +261,7 @@ public class AutoV6 extends LinearOpMode {
         holdFor(FLOWER_INTAKE_SEC, "2. Intaking from GARDEN");
         flowerServo.setPosition(RAMP_UP);
 
-        // 3. Shoot the GARDEN balls, then drive to just below the FLOWER (AutoV7 overrides this step)
+        // 3. Shoot the GARDEN balls, then drive to just below the FLOWER
         shootGardenBallsThenGoToFlower();
 
         // 4. Path 3 -> INTO the FLOWER (47, 130) slowly, like V5's first FLOWER: stop pushing once it's touching,
@@ -308,22 +314,22 @@ public class AutoV6 extends LinearOpMode {
         stopAll();
     }
 
-    // ======================= STEP 3 (AutoV7 overrides) =======================
+    // ======================= STEP 3 =======================
     private Path step3ToShot, step3ToFlower;
 
-    /** The park drive, from wherever the robot is after the last shots. AutoV6 / V7: straight to PathsV6's park spot. */
-    protected Path parkPath(PathsV6 paths, Pose from) {
+    /** The park drive, from wherever the robot is after the last shots. Straight to PathsV9's park spot. */
+    protected Path parkPath(PathsV9 paths, Pose from) {
         return paths.parkFrom(from);
     }
 
-    /** Builds step 3's paths during INIT. AutoV6: path 2 to shooting spot 2, then path 3 (fast part). */
-    protected void buildStep3Paths(PathsV6 paths) {
+    /** Builds step 3's paths during INIT: path 2 to shooting spot 2, then path 3 (fast part). */
+    protected void buildStep3Paths(PathsV9 paths) {
         step3ToShot = paths.path2();
         step3ToFlower = paths.path3Fast();
     }
 
     /**
-     * Step 3, after intaking at the GARDEN: AutoV6 drives path 2 to shooting spot 2 (top half, shoots into the TOP
+     * Step 3, after intaking at the GARDEN: drives path 2 to shooting spot 2 (top half, shoots into the TOP
      * cell), then path 3's fast part to just below the FLOWER with the ramp DOWN.
      */
     protected void shootGardenBallsThenGoToFlower() {
