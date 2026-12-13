@@ -104,6 +104,15 @@ public class AryansTeleOpRed extends LinearOpMode {
         return CORNER_POSE;
     }
 
+    /** Aim point (field inches) for the TOP / BOTTOM cell. Subclasses can move it (default: RedHiveGoal's). */
+    protected double goalX(boolean top) {
+        return RedHiveGoal.GOAL_X;
+    }
+
+    protected double goalY(boolean top) {
+        return top ? RedHiveGoal.GOAL_TOP_Y : RedHiveGoal.GOAL_BOTTOM_Y;
+    }
+
     /** The "NO BATT COMP" subclasses return false: the launcher gets no battery-voltage compensation. */
     protected boolean launcherVoltageCompensation() {
         return true;
@@ -407,7 +416,7 @@ public class AryansTeleOpRed extends LinearOpMode {
             if (gamepad2.leftStickButtonWasPressed()) shootOnMove = !shootOnMove;
             if (localized) {
                 goal.update(pose.y());
-                shot.update(pose, follower.velocity(), goal.x(), goal.y(), shootOnMove); // virtual goal
+                shot.update(pose, follower.velocity(), goalX(goal.aimingTop()), goalY(goal.aimingTop()), shootOnMove); // virtual goal
             }
             if (gamepad2.dpadLeftWasPressed() && limelightOn) {
                 forcePending = true;
