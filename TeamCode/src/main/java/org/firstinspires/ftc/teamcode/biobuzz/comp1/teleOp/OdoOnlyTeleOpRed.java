@@ -16,6 +16,22 @@ public class OdoOnlyTeleOpRed extends AryansTeleOpRed {
     /** Start: top-left corner, facing DOWN (-90 deg), from MagicMotion. */
     public static final Pose START_POSE = PoseFactory.degrees().of(5.41, 133.79, -90);
 
+    /**
+     * Aim point (MagicMotion): TOP half of the field aims at (57.17, 95.27); BOTTOM half at the same point mirrored
+     * across the half line Y = 72: (57.17, 48.73).
+     */
+    public static final double GOAL_X = 57.17, GOAL_TOP_Y = 95.27, GOAL_BOTTOM_Y = 144.0 - GOAL_TOP_Y;
+
+    @Override
+    protected double goalX(boolean top) {
+        return GOAL_X;
+    }
+
+    @Override
+    protected double goalY(boolean top) {
+        return top ? GOAL_TOP_Y : GOAL_BOTTOM_Y;
+    }
+
     @Override
     protected boolean odometryOnly() {
         return true;
