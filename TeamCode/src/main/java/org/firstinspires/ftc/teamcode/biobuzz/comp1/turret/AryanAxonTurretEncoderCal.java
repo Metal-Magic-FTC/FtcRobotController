@@ -2,106 +2,220 @@ package org.firstinspires.ftc.teamcode.biobuzz.comp1.turret;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.AnalogInput;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.RobotLog;
 
-import org.firstinspires.ftc.teamcode.biobuzz.util.BulkReader;
+import java.util.Locale;
 
 /**
- * AXON TURRET ENCODER CAL: drive the turret by hand and read the encoder, using the SAME AryanAxonTurret math the
- * TeleOp and autos use. Use it to check / fix the turret angle calibration when tracking is off.
+ * AXON TURRET ENCODER SETUP - a step-by-step wizard. Finds, from scratch:
+ *   - how many encoder volts = how many turret degrees  -> AxonEncoder.TURRET_REVS_PER_SERVO_REV
+ *   - where the RIGHT and LEFT hard stops are           -> AryanAxonTurret.MIN_DEG / MAX_DEG
+ *   - whether the encoder counts the same way as the code expects
+ * It does NOT use the current numbers (they may be wrong), and it ignores the code's stop limits so you can reach the
+ * real stops - the turret is driven SLOWLY, so go gently into the stops.
  *
- * BEFORE INIT: turret pointing straight out the robot FRONT (it is zeroed at INIT, same as the TeleOp).
- *
- * gamepad1 (or gamepad2)
- *   left stick X        - turn the turret (left = counter-clockwise). Hold RIGHT TRIGGER for slow / fine.
- *   A                   - re-zero: "the turret points at the FRONT right now"
- *   dpad LEFT           - mark "turret is EXACTLY 90 deg LEFT"  (physically, use a square)
- *   dpad RIGHT          - mark "turret is EXACTLY 90 deg RIGHT"
- *   dpad DOWN           - mark "turret is EXACTLY 180 deg (pointing out the back)"
- *   BACK                - clear the marks
- *
- * Each mark compares what the code reads to the true angle and prints the TURRET_REVS_PER_SERVO_REV
- * (AxonEncoder) that would make it read exactly right. If the suggestions from 90 left / 90 right / 180 agree, paste it.
- * If they disagree a lot, the front zero was off: re-zero (A) more carefully and mark again.
+ * Follow the screen. Drive the turret with gamepad1 LEFT STICK X (hold RIGHT TRIGGER = slow / fine).
+ *   STEP 1  point the turret STRAIGHT OUT THE FRONT                         -> A
+ *   STEP 2  turn it exactly 180 deg to the RIGHT (pointing out the back)    -> A
+ *           or exactly 180 deg to the LEFT                                  -> B
+ *   STEP 3  turn it all the way RIGHT, gently against the hard stop         -> A
+ *   STEP 4  turn it all the way LEFT, gently against the hard stop          -> A
+ *   DONE    the numbers to paste are on screen (and in the robot log as "TURRET ENCODER SETUP"). The angle keeps
+ *           updating with the NEW numbers: point it 90 left / 90 right / front to check them.
+ * BACK = start over.
  */
-@TeleOp(name = "Aryan Axon Turret Encoder Cal", group = "BioBuzz Tests")
+@TeleOp(name = "Aryan Axon Turret Encoder Setup", group = "BioBuzz Tests")
 public class AryanAxonTurretEncoderCal extends LinearOpMode {
 
-    private static final double FINE_SCALE = 0.35;
+    private static final double FULL_TURN_VOLTS = AryanAxonTurret.FULL_TURN_VOLTS;
+    private static final double DRIVE_POWER = 0.25, FINE_POWER = 0.10;
+
+    private CRServo servo;
+    private AnalogInput encoder;
+
+    // unwrapped encoder: volts moved since the FRONT mark (handles the 3.3 V <-> 0 V wrap)
+    private double lastVolts = Double.NaN, volts = 0, sinceFrontVolts = 0;
+
+    private int step = 1;
+    /** Turret degrees per encoder volt, signed so LEFT = +. NaN until step 2. */
+    private double degPerVolt = Double.NaN;
+    private double rightStopDeg = Double.NaN, leftStopDeg = Double.NaN;
+    private boolean lastA, lastB, lastBack;
 
     @Override
     public void runOpMode() {
-        BulkReader bulk = new BulkReader(hardwareMap);
-        AryanAxonTurret turret = new AryanAxonTurret(hardwareMap);
+        servo = hardwareMap.get(CRServo.class, AxonTurretController.SERVO_NAME);
+        servo.setDirection(AryanAxonTurret.SERVO_REVERSED != AryanAxonTurret.MIRRORED
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD); // same as the real turret
+        servo.setPower(0); // PWM on: wakes the Axon so its encoder wire reports
+        encoder = hardwareMap.get(AnalogInput.class, AxonEncoder.ENCODER_NAME);
 
         while (opModeInInit()) {
-            bulk.update();
-            turret.update();
-            telemetry.addLine("Turret must point at the FRONT now (zeroed at INIT).");
-            telemetry.addData("Zero", turret.zeroStatus());
-            telemetry.addData("Encoder", "%.3f V", turret.volts());
+            readEncoder();
+            telemetry.addLine("AXON TURRET ENCODER SETUP");
+            telemetry.addLine("Press START, then follow the steps. Drive with gamepad1 LEFT STICK X");
+            telemetry.addLine("(hold RIGHT TRIGGER for slow). It moves slowly and ignores the code's limits.");
+            telemetry.addData("Encoder", "%.3f V", volts);
             telemetry.update();
         }
-
-        double left90 = Double.NaN, right90 = Double.NaN, back180 = Double.NaN;
-        boolean lastA = false, lastL = false, lastR = false, lastD = false;
-        double minV = Double.MAX_VALUE, maxV = -Double.MAX_VALUE;
 
         while (opModeIsActive()) {
-            bulk.update();
-            turret.update();
-            double v = turret.volts();
-            minV = Math.min(minV, v);
-            maxV = Math.max(maxV, v);
+            readEncoder();
+            drive();
 
-            boolean a = gamepad1.a || gamepad2.a;
-            boolean l = gamepad1.dpad_left || gamepad2.dpad_left;
-            boolean r = gamepad1.dpad_right || gamepad2.dpad_right;
-            boolean d = gamepad1.dpad_down || gamepad2.dpad_down;
-            if (a && !lastA) turret.requestZero();
-            if (l && !lastL) left90 = turret.angleDeg();
-            if (r && !lastR) right90 = turret.angleDeg();
-            if (d && !lastD) back180 = turret.angleDeg();
-            if (gamepad1.back || gamepad2.back) left90 = right90 = back180 = Double.NaN;
-            lastA = a; lastL = l; lastR = r; lastD = d;
+            boolean a = gamepad1.a, b = gamepad1.b, back = gamepad1.back;
+            boolean aPressed = a && !lastA, bPressed = b && !lastB;
+            if (back && !lastBack) restart();
+            lastA = a;
+            lastB = b;
+            lastBack = back;
 
-            if (!turret.serviceZero()) {
-                double stick = -(Math.abs(gamepad1.left_stick_x) > Math.abs(gamepad2.left_stick_x)
-                        ? gamepad1.left_stick_x : gamepad2.left_stick_x); // stick LEFT = turret LEFT (+)
-                boolean fine = gamepad1.right_trigger > 0.5 || gamepad2.right_trigger > 0.5;
-                turret.manual(Math.abs(stick) < 0.05 ? 0 : stick * (fine ? FINE_SCALE : 1.0));
+            switch (step) {
+                case 1:
+                    if (aPressed) {
+                        sinceFrontVolts = 0; // FRONT = here
+                        step = 2;
+                    }
+                    break;
+                case 2:
+                    if ((aPressed || bPressed) && Math.abs(sinceFrontVolts) > 0.2) {
+                        double turned = aPressed ? -180.0 : 180.0; // right = -, left = +
+                        degPerVolt = turned / sinceFrontVolts;
+                        step = 3;
+                    }
+                    break;
+                case 3:
+                    if (aPressed) {
+                        rightStopDeg = angleDeg();
+                        step = 4;
+                    }
+                    break;
+                case 4:
+                    if (aPressed) {
+                        leftStopDeg = angleDeg();
+                        step = 5;
+                        RobotLog.ii("TURRET ENCODER SETUP", pasteRatio() + " | " + pasteStops());
+                    }
+                    break;
+                default:
+                    break;
             }
-
-            telemetry.addData("ANGLE (code reads)", "%+.1f deg   (+ = left)", turret.angleDeg());
-            telemetry.addData("ENCODER", "%.3f V   (seen %.3f .. %.3f V)", v, minV, maxV);
-            telemetry.addData("Zero", turret.zeroStatus());
-            telemetry.addData("Stops (code)", "%+.0f right .. %+.0f left", turret.minDeg(), turret.maxDeg());
-            telemetry.addData("Power", "%+.2f", turret.power());
-            telemetry.addLine();
-            telemetry.addData("Current TURRET_REVS_PER_SERVO_REV", "%.4f", AxonEncoder.TURRET_REVS_PER_SERVO_REV);
-            addMark("90 LEFT", left90, 90);
-            addMark("90 RIGHT", right90, -90);
-            addMark("180 BACK", back180, 180);
-            telemetry.addLine();
-            telemetry.addLine("stick X turn (R trigger = fine) | A re-zero at front");
-            telemetry.addLine("dpad L/R = mark exact 90 left/right | dpad down = mark 180 | BACK clear");
-            telemetry.update();
+            showScreen();
         }
-        turret.stop();
+        servo.setPower(0);
     }
 
-    private void addMark(String name, double read, double truth) {
-        if (Double.isNaN(read)) {
-            telemetry.addData(name, "not marked");
-            return;
+    // ======================= SCREEN =======================
+    private void showScreen() {
+        switch (step) {
+            case 1:
+                telemetry.addLine("STEP 1 of 4: point the turret STRAIGHT OUT THE ROBOT FRONT.");
+                telemetry.addLine("Line it up carefully (square / tile edge), then press A.");
+                break;
+            case 2:
+                telemetry.addLine("STEP 2 of 4: turn the turret EXACTLY 180° (pointing straight out the BACK).");
+                telemetry.addLine("Went RIGHT (clockwise)? press A.   Went LEFT (counter-clockwise)? press B.");
+                telemetry.addLine("Line it up carefully - this sets degrees per volt for everything.");
+                telemetry.addData("Moved so far", "%+.3f V from front", sinceFrontVolts);
+                break;
+            case 3:
+                telemetry.addLine("STEP 3 of 4: turn it all the way RIGHT (clockwise), GENTLY against the hard stop.");
+                telemetry.addLine("Press A while it is touching the stop.");
+                telemetry.addData("Angle", "%+.1f°", angleDeg());
+                break;
+            case 4:
+                telemetry.addLine("STEP 4 of 4: turn it all the way LEFT (counter-clockwise), GENTLY against the stop.");
+                telemetry.addLine("Press A while it is touching the stop.");
+                telemetry.addData("Angle", "%+.1f°", angleDeg());
+                telemetry.addData("Right stop", "%+.1f°", rightStopDeg);
+                break;
+            default:
+                telemetry.addLine("DONE. Paste these in:");
+                telemetry.addLine("AxonEncoder.java:      " + pasteRatio());
+                telemetry.addLine("AryanAxonTurret.java:  " + pasteStops());
+                if (stopsSwapped()) {
+                    telemetry.addLine("!! The RIGHT stop read higher than the LEFT stop: step 2's button didn't match the");
+                    telemetry.addLine("!! way you turned (A = right, B = left), or steps 3 / 4 went the other way.");
+                    telemetry.addLine("!! The ratio is still right. Stops above are sorted, but redo (BACK) to be sure,");
+                    telemetry.addLine("!! and ignore the encoder direction line below.");
+                }
+                telemetry.addData("Encoder direction", directionText());
+                telemetry.addData("Total travel", "%.0f° (right stop %+.1f° .. left stop %+.1f°)",
+                        Math.abs(leftStopDeg - rightStopDeg), rightStopDeg, leftStopDeg);
+                telemetry.addLine();
+                telemetry.addLine("CHECK: the angle below uses the NEW numbers. Point the turret front (0),");
+                telemetry.addLine("90 left (+90), 90 right (-90). Off by more than ~2°? press BACK and redo.");
+                telemetry.addData("ANGLE (new numbers)", "%+.1f°", angleDeg());
+                break;
         }
-        // 180 back can read as +180 or -180 depending on which way it turned there: compare magnitudes
-        double readMag = truth == 180 ? Math.abs(read) : read;
-        if (Math.abs(readMag) < 1) {
-            telemetry.addData(name, "read %+.1f  (too small to compute)", read);
-            return;
+        telemetry.addLine();
+        telemetry.addData("Encoder", "%.3f V", volts);
+        telemetry.addLine("Drive: gamepad1 LEFT STICK X (RIGHT TRIGGER = slow) | BACK = start over");
+        telemetry.addLine("Stick LEFT should turn the turret LEFT. If it's backwards, SERVO_REVERSED is flipped.");
+        telemetry.update();
+    }
+
+    private String pasteRatio() {
+        double revs = Math.abs(degPerVolt) * FULL_TURN_VOLTS / 360.0;
+        return String.format(Locale.US, "TURRET_REVS_PER_SERVO_REV = %.4f;   (was %.4f)", revs,
+                AxonEncoder.TURRET_REVS_PER_SERVO_REV);
+    }
+
+    /** MAX = the higher stop (left, +), MIN = the lower (right, -), whichever step they were marked in. */
+    private String pasteStops() {
+        double hi = Math.max(leftStopDeg, rightStopDeg), lo = Math.min(leftStopDeg, rightStopDeg);
+        return String.format(Locale.US, "MAX_DEG = %.1f;  MIN_DEG = %.1f;   (was %.1f / %.1f)",
+                Math.floor(hi * 10) / 10, Math.ceil(lo * 10) / 10, AryanAxonTurret.MAX_DEG, AryanAxonTurret.MIN_DEG);
+    }
+
+    /** The right stop must read lower (more negative) than the left stop. If not, a step went the other way. */
+    private boolean stopsSwapped() {
+        return rightStopDeg > leftStopDeg;
+    }
+
+    /** The code reads LEFT as the voltage going DOWN (MIRRORED = false). */
+    private String directionText() {
+        boolean leftIsDown = degPerVolt < 0;
+        boolean codeExpectsDown = !AryanAxonTurret.MIRRORED;
+        return leftIsDown == codeExpectsDown ? "OK - matches the code"
+                : "OPPOSITE of the code - tell the programmer (MIRRORED / encoder sign)";
+    }
+
+    // ======================= ENCODER / DRIVE =======================
+    private void readEncoder() {
+        volts = encoder.getVoltage();
+        if (!Double.isNaN(lastVolts)) {
+            double dv = volts - lastVolts;
+            if (dv > FULL_TURN_VOLTS / 2) dv -= FULL_TURN_VOLTS;   // wrapped 0 -> 3.3
+            if (dv < -FULL_TURN_VOLTS / 2) dv += FULL_TURN_VOLTS;  // wrapped 3.3 -> 0
+            sinceFrontVolts += dv;
         }
-        double suggested = AxonEncoder.TURRET_REVS_PER_SERVO_REV * truth / readMag;
-        telemetry.addData(name, "read %+.1f (error %+.1f) -> TURRET_REVS_PER_SERVO_REV = %.4f",
-                read, readMag - truth, suggested);
+        lastVolts = volts;
+    }
+
+    /** Degrees from the FRONT mark, + = left. NaN until step 2 is done. */
+    private double angleDeg() {
+        return Double.isNaN(degPerVolt) ? Double.NaN : sinceFrontVolts * degPerVolt;
+    }
+
+    private void drive() {
+        double stick = -gamepad1.left_stick_x; // stick LEFT = turret LEFT (+)
+        if (Math.abs(stick) < 0.05) stick = 0;
+        double max = gamepad1.right_trigger > 0.5 ? FINE_POWER : DRIVE_POWER;
+        double power = stick * max;
+        // the Axon ignores tiny powers: push any real command past its deadband
+        if (power > 0) power += AxonTurretController.KS_LEFT;
+        if (power < 0) power -= AxonTurretController.KS_RIGHT;
+        servo.setPower(power);
+    }
+
+    private void restart() {
+        step = 1;
+        degPerVolt = Double.NaN;
+        rightStopDeg = leftStopDeg = Double.NaN;
+        sinceFrontVolts = 0;
     }
 }

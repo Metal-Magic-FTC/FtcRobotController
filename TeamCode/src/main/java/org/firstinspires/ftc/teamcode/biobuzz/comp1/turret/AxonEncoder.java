@@ -20,7 +20,7 @@ public class AxonEncoder {
     public static final String ENCODER_NAME = "TurretEncoder";
 
     /** Turret turns per servo-shaft turn (3.2x overdrive, then 2.75:1 down at the ring). */
-    public static final double TURRET_REVS_PER_SERVO_REV = 3.2 / 2.75;
+    public static final double TURRET_REVS_PER_SERVO_REV = 1.1348; // measured with "Aryan Axon Turret Encoder Setup" 12/14 (was 3.2 / 2.75 = 1.1636)
     /**
      * Voltage with the turret pointing straight out the robot front. Re-measure if the servo is ever re-splined.
      * Not final: TurretFixTeleOp's gamepad2 BACK sets it to the current voltage (until the app restarts).
