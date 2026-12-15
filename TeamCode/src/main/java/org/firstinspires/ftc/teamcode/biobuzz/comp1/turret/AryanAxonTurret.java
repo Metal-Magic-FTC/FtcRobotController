@@ -351,6 +351,25 @@ public class AryanAxonTurret implements TurretDrive {
         targetDeg = 0;
     }
 
+    /** The encoder voltage that means "turret at FRONT" (NaN until zeroed). Auto saves it for the TeleOp. */
+    public double frontVolts() {
+        return frontVolts;
+    }
+
+    /**
+     * AUTO -> TELEOP: use the auto's "front" voltage instead of zeroing at INIT, so the turret does NOT have to face
+     * the front at INIT (it reads its real angle wherever the auto left it). Call right after the constructor.
+     */
+    public void startFromHandoff(double savedFrontVolts) {
+        if (Double.isNaN(savedFrontVolts)) return;
+        frontVolts = savedFrontVolts;
+        initZeroed = true;
+        angle = 0;
+        lastAngle = Double.NaN;
+        lastError = Double.NaN;
+        zeroStatus = String.format(java.util.Locale.US, "FROM AUTO (front = %.3f V) - not re-zeroed at INIT", savedFrontVolts);
+    }
+
     /** "The turret points at the FRONT right now." Zeroed as soon as it has stopped moving. */
     public void requestZero() {
         zeroPending = true;

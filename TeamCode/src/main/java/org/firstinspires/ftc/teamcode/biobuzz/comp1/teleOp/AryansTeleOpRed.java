@@ -259,6 +259,8 @@ public class AryansTeleOpRed extends LinearOpMode {
     private Limelight3A limelight;
     private TurretDrive turret;
     private final RedHiveGoal goal = new RedHiveGoal(0);
+    /** ODO ONLY: gamepad2 X saves "the turret is on the goal from here", the aim point is solved from 2+ of those. */
+    private final GoalFinder goalFinder = new GoalFinder();
     private final ElapsedTime clock = new ElapsedTime();
 
     /** {time sec, x, y, heading} so a sighting can be matched with the pose from when the photo was taken. */
@@ -414,17 +416,23 @@ public class AryansTeleOpRed extends LinearOpMode {
 
             if (gamepad2.aWasPressed()) autoAim = !autoAim;
             if (odometryOnly() && gamepad1.circleWasPressed()) odometryStartReset(); // robot is at the start pose
-            if (gamepad2.xWasPressed() && !odometryOnly()) {
+            boolean gp2X = gamepad2.xWasPressed(), gp2B = gamepad2.bWasPressed(); // read once (reading clears them)
+            if (gp2X && !odometryOnly()) {
                 limelightOn = !limelightOn;
                 forcePending = false;
                 lockFrames.clear();
             }
-            if (gamepad2.bWasPressed() && !odometryOnly()) relocalize();
+            if (gp2B && !odometryOnly()) relocalize();
+            if (odometryOnly() && localized && gp2X) goalFinder.addSighting(goal.aimingTop(), pose, turret.angleDeg());
+            if (odometryOnly() && gp2B) goalFinder.clear(goal.aimingTop());
             if (gamepad2.yWasPressed()) odometryCornerReset();
             if (gamepad2.leftStickButtonWasPressed()) shootOnMove = !shootOnMove;
             if (localized) {
                 goal.update(pose.y());
-                shot.update(pose, follower.velocity(), goalX(goal.aimingTop()), goalY(goal.aimingTop()), shootOnMove); // virtual goal
+                boolean top = goal.aimingTop();
+                double gx = goalFinder.has(top) ? goalFinder.x(top) : goalX(top);  // GOAL FINDER result beats the code's
+                double gy = goalFinder.has(top) ? goalFinder.y(top) : goalY(top);  // point (until B clears it)
+                shot.update(pose, follower.velocity(), gx, gy, shootOnMove); // virtual goal
             }
             if (gamepad2.dpadLeftWasPressed() && limelightOn) {
                 forcePending = true;
@@ -910,6 +918,11 @@ public class AryansTeleOpRed extends LinearOpMode {
         telemetry.addData("ODO POSE", "x %.1f  y %.1f  heading %.1f°", pose.x(), pose.y(),
                 Math.toDegrees(pose.heading()));
         telemetry.addData("Odometry corner reset (gp2 Y)", odoResetStatus);
+        if (odometryOnly()) {
+            boolean top = goal.aimingTop();
+            telemetry.addData("GOAL FINDER " + (top ? "TOP" : "BOTTOM") + " (gp2 X save, B clear)", goalFinder.status(top,
+                    goalX(top), goalY(top)));
+        }
         telemetry.addLine("gp1 (REV): sticks drive | L2 shoot | right rear / CROSS intake | R1 reverse intake | TRIANGLE slow launch | L1 ramp");
         telemetry.addLine("gp2: X limelight | dpad L force LL | B re-localize | Y odo corner | BACK auto/manual speed | "
                 + "dpad R preset | dpad U/D speed | L-click shoot on move");
