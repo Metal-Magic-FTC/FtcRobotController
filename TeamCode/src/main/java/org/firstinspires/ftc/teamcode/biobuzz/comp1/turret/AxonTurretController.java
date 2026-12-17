@@ -42,7 +42,7 @@ public class AxonTurretController {
     public static double KP = 0.0020;     // power per degree of error (tuned 12/4; was 0.00245 on 12/1)
     public static double KD = 0.00009;    // power per deg/s the error closes (damping - raise if it overshoots; was 0.00012)
     /** Power per deg/s the target moves (cancels the robot turning). Tuned 12/4 (was 0.00096 from the 12/1 START test). */
-    public static double KV = 0.000655; // AUTO tuner 12/14 (was 0.00034: the turret lagged ~11 deg in the track test)
+    public static double KV = 0.00066; // AryanAxonTurretTuner (was 0.00034: the turret lagged ~11 deg in the track test)
     /** Extra friction push. Fades in over KS_RAMP_DEG past the tolerance. Mostly replaced by SERVO_DEADBAND. */
     public static double KS = 0.047; // same as KS_LEFT / KS_RIGHT (was 0.07028)
     /**
